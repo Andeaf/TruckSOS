@@ -20,7 +20,7 @@ import { useTheme } from '@/hooks/use-theme';
  * aplicare, pasul „constanta 7.10”) ÎNAINTE de build-ul 1.1; până atunci e în viitor → foaia nu apare nimănui
  * (fail closed). Comparația e pe instant (Date.parse), nu pe text.
  */
-export const MARKET_PUSH_OPTIN_SINCE = '2026-12-31T23:59:59Z';
+export const MARKET_PUSH_OPTIN_SINCE = '2026-12-01T15:41:00Z';
 
 function createdAfterOptInMigration(createdAt: string | null | undefined): boolean {
   if (!createdAt) return false;

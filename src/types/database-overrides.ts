@@ -44,7 +44,6 @@
  *
  * Funcții încă negenerate (migrări din repo neaplicate pe proiectul legat; după aplicare, la
  * următorul `npm run gen:types`, intrarea de aici se poate scoate — forma generată e aceeași):
- * - export_my_data (faza 6.4, 20261109000600): fără argumente → jsonb.
  * - accept_terms / my_terms_status (faza 8.2, 20261110000100): (p_version, p_source?) → jsonb; fără argumente → jsonb.
  * - report_client_error (faza 9.1, 20261111000100): 7 argumente text → jsonb `{ ok }`.
  * - admin_client_errors (faza 9.1, 20261111000100): p_hours?, p_limit? (integer) → jsonb.
@@ -291,7 +290,6 @@ type DatabaseOverrides = {
     };
     Functions: {
       // Forma generatorului pentru funcțiile fără argumente (`Args: never`, ca admin_dashboard_stats).
-      export_my_data: { Args: never; Returns: Json };
       // Faza 8.2 (C8.2): consimțământul la Termeni; p_source = 'signup' | 'update' (DEFAULT 'update').
       accept_terms: { Args: { p_version: string; p_source?: string }; Returns: Json };
       my_terms_status: { Args: never; Returns: Json };
