@@ -284,7 +284,18 @@ type DatabaseOverrides = {
       moderation_notices: {
         Row: ModerationNoticeRow;
         Insert: never;
-        Update: { read_at?: string | null };
+        // Doar read_at are GRANT UPDATE. MergeDeep îmbină Update cu coloanele generate (din 1 dec 2026 view-ul e
+        // în supabase.ts), deci celelalte coloane sunt închise explicit cu `never`.
+        Update: {
+          read_at?: string | null;
+          id?: never;
+          user_id?: never;
+          kind?: never;
+          reason?: never;
+          target_type?: never;
+          target_id?: never;
+          created_at?: never;
+        };
         Relationships: [];
       };
     };
