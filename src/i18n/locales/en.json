@@ -1337,7 +1337,7 @@
   "publicReport": {
     "title": "Report",
     "intro": "If you have seen in TruckSOS an announcement, a channel message, a profile or a Market listing that breaks the law or our Terms, tell us here. You do not need an account.",
-    "timeline": "You receive a confirmation at the address you give; we decide within 48 hours for manifestly illegal content, respectively 7 days otherwise, and tell you the decision by e-mail. The author of the content can contest within 14 days.",
+    "timeline": "We confirm receipt by e-mail, usually the same day; we decide within 48 hours for manifestly illegal content, respectively 7 days otherwise, and tell you the decision by e-mail. The author of the content can contest within 14 days.",
     "typeLabel": "What you are reporting",
     "type": {
       "announcement": "Breakdown announcement",
@@ -1355,7 +1355,7 @@
     "declaration": "I declare in good faith that the information in this report is correct and complete.",
     "privacyNote": "Your e-mail address and the content of the report are used only to handle it and to reply to you; they are kept for 12 months after closure. We do not share them with the author of the content.",
     "submit": "Submit report",
-    "sent": "We have received your report; you will receive the confirmation and the decision at {{email}}.",
+    "sent": "We have received your report. We will confirm receipt by e-mail at {{email}}, usually the same day, and send you the decision there.",
     "emailAlternative": "You can also report by e-mail to abuse@trucksos.net.",
     "errorTarget": "Paste a valid link or identifier.",
     "errorEmail": "We need a valid e-mail address so that we can reply to you.",
