@@ -50,7 +50,7 @@ insert into anon_table_allow values
   ('profiles', 'specialization'), ('profiles', 'activity_zone'), ('profiles', 'company_name'),
   ('profiles', 'rating_avg'), ('profiles', 'rating_count'), ('profiles', 'created_at'),
   ('announcements', 'id'), ('announcements', 'driver_id'), ('announcements', 'description'),
-  ('announcements', 'location'), ('announcements', 'status'), ('announcements', 'created_at'),
+  ('announcements', 'status'), ('announcements', 'created_at'),  -- fără 'location' din 20261205000100
   ('announcements', 'truck_make'), ('announcements', 'truck_model'), ('announcements', 'truck_year'),
   ('announcements', 'lat_approx'), ('announcements', 'lng_approx'),
   ('market_listings', 'id'), ('market_listings', 'seller_id'), ('market_listings', 'title'),

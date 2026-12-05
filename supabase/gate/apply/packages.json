@@ -29,6 +29,11 @@
       "id": "faza-5",
       "title": "Faza 5, varianta B: 20261113000100_unread_counts_mark_read",
       "migrations": ["20261113000100_unread_counts_mark_read"]
+    },
+    {
+      "id": "oaspeti-locatie",
+      "title": "20261205000100_anon_hide_announcement_location (locația scrisă de șofer ascunsă oaspeților)",
+      "migrations": ["20261205000100_anon_hide_announcement_location"]
     }
   ]
 }

@@ -53,3 +53,6 @@
 20261112000200_messages_created_at_server.sql
 # faza 5 (varianta B) — numărătoarea de necitite și cursoarele de citire pe server
 20261113000100_unread_counts_mark_read.sql
+# locația scrisă de șofer ascunsă oaspeților (decizia din 5 dec 2026; pachetul oaspeti-locatie). Nu depinde de nimic
+# din [pending]; se aplică pe producție ÎNAINTE de publicarea textelor legale 1.1 (politica de confidențialitate, §3).
+20261205000100_anon_hide_announcement_location.sql
