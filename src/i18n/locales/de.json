@@ -1199,6 +1199,7 @@
     "loadErrorTitle": "Daten konnten nicht geladen werden",
     "loadErrorDescription": "Prüfe deine Internetverbindung und zieh nach unten, um es erneut zu versuchen.",
     "approxLocation": "Ungefähre Position (~1 km). Den genauen Ort siehst du mit einem Konto.",
+    "approxArea": "Ungefähres Gebiet (~1 km)",
     "actionsHint": "Erstelle ein kostenloses Konto, um ein Angebot zu senden oder dem Fahrer zu schreiben.",
     "channelReadOnly": "Du liest als Besucher. Erstelle ein Konto, um zu schreiben.",
     "photoPlaceholder": "Foto – erstelle ein Konto, um es zu sehen",

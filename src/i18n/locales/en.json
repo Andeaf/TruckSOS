@@ -1199,6 +1199,7 @@
     "loadErrorTitle": "Couldn't load the data",
     "loadErrorDescription": "Check your internet connection and pull down to try again.",
     "approxLocation": "Approximate position (~1 km). You'll see the exact spot once you have an account.",
+    "approxArea": "Approximate area (~1 km)",
     "actionsHint": "Create a free account to send an offer or message the driver.",
     "channelReadOnly": "You're reading as a visitor. Create an account to write.",
     "photoPlaceholder": "Photo — create an account to see it",

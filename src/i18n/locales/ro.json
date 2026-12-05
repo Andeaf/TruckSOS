@@ -1202,6 +1202,7 @@
     "loadErrorTitle": "Nu am putut încărca datele",
     "loadErrorDescription": "Verifică conexiunea la internet și trage în jos ca să reîncerci.",
     "approxLocation": "Poziție aproximativă (~1 km). Locul exact îl vezi după ce îți faci cont.",
+    "approxArea": "Zonă aproximativă (~1 km)",
     "actionsHint": "Fă-ți cont gratuit ca să trimiți o ofertă sau să-i scrii șoferului.",
     "channelReadOnly": "Citești ca vizitator. Fă-ți cont ca să scrii.",
     "photoPlaceholder": "Poză — fă-ți cont ca s-o vezi",
