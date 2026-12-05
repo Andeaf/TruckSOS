@@ -266,8 +266,9 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
 **TruckSOS** (name and logo) is an unregistered mark owned by Breană David Eduard. The logo was created
 by Breană David Eduard with the help of an AI assistant (Claude), before the public launch of the app: the
-app icon first appears in the repository on 13 July 2026 (commit `e501ad3`), and the current logo used in
-the app, on the website and on the legal pages on 24 August 2026 (commit `76d6201`). All rights reserved;
+first app icon appears in the repository on 13 July 2026 (commit `e501ad3`); the current logo was created on
+7 August 2026 (commit `530ae61`, as the app icon) and has been used in the app and on the website since
+24 August 2026 as `public/logo.png` (commit `76d6201`; byte-identical to the icon from `530ae61`). All rights reserved;
 the mark and the logo may not be used without written permission (see LICENSE). A trademark search
 (TMview / OSIM / EUIPO) and filing are planned before any monetisation.
 
