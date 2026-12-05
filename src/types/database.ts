@@ -338,7 +338,8 @@ export interface GuestAnnouncement {
   id: string;
   driver_id: string;
   description: string;
-  location: string;
+  /** NULL pentru oaspeți din 20261205000100: locația scrisă de șofer o văd doar utilizatorii cu cont. */
+  location: string | null;
   status: AnnouncementStatus;
   created_at: string;
   truck_make: string | null;

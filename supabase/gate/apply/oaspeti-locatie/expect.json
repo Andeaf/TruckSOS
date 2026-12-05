@@ -1,0 +1,104 @@
+{
+  "00-precheck": [
+    {
+      "k": "anon: SELECT (location) pe public.announcements (asteptat true; false = migrarea e deja aplicata -> STOP)",
+      "v": "true"
+    },
+    {
+      "k": "anon / PUBLIC: SELECT pe tot view-ul public.announcements (asteptat false; true = REVOKE-ul pe coloana n-ar avea efect)",
+      "v": "false"
+    },
+    {
+      "k": "guest_announcements: coloanele, in ordine (asteptat cele 11 de azi)",
+      "v": "id:uuid,driver_id:uuid,description:text,location:text,status:text,created_at:timestamp with time zone,truck_make:text,truck_model:text,truck_year:smallint,lat_approx:numeric,lng_approx:numeric"
+    },
+    {
+      "k": "guest_announcements: optiunile view-ului (asteptat security_invoker=true)",
+      "v": "security_invoker=true"
+    },
+    {
+      "k": "guest_announcements: location reala in definitie (asteptat true)",
+      "v": "true"
+    },
+    {
+      "k": "guest_announcements: comentariul (asteptat NULL; rollback-ul pune NULL la loc)",
+      "v": "NULL"
+    },
+    {
+      "k": "anunturi deschise (informativ; proba 02b le numara si ca anon)",
+      "info": "numărul anunțurilor deschise; depinde de date"
+    },
+    {
+      "k": "istoric migrari (ultimele 6 versiuni)",
+      "prod": "20261111000100,20261111000200,20261111000300,20261112000100,20261112000200,20261113000100",
+      "ci": "20261031000300",
+      "why": "istoricul migrărilor: pe producție îl scrie `supabase migration repair` după 04; în CI migrările se aplică cu psql, deci istoricul local are doar baseline-ul"
+    }
+  ],
+  "02b-probe-as-client": [
+    {
+      "k": "anon: select location din public.announcements (asteptat OK: 42501)",
+      "v": "OK: 42501"
+    },
+    {
+      "k": "anon: select id, lat_approx, lng_approx din public.announcements (asteptat OK: permis)",
+      "v": "OK: permis"
+    },
+    {
+      "k": "anon: randuri in guest_announcements = anunturile deschise (asteptat OK: egal; altfel security_invoker lipsa)",
+      "v": "OK: egal"
+    },
+    {
+      "k": "anon: randuri din guest_announcements cu location (asteptat 0)",
+      "v": "0"
+    },
+    {
+      "k": "anon: randuri din guest_announcements_near cu location (asteptat 0)",
+      "v": "0"
+    },
+    {
+      "k": "authenticated (soferul): location intreaga in public.announcements (asteptat OK: intreaga)",
+      "v": "OK: intreaga"
+    }
+  ],
+  "05-post-apply-check": [
+    {
+      "k": "anon: SELECT pe location / lat_approx / lng_approx din public.announcements (asteptat false|true|true)",
+      "v": "false|true|true"
+    },
+    {
+      "k": "authenticated: SELECT pe location din public.announcements (asteptat true)",
+      "v": "true"
+    },
+    {
+      "k": "guest_announcements: optiunile view-ului (asteptat security_invoker=true)",
+      "v": "security_invoker=true"
+    },
+    {
+      "k": "guest_announcements: location NULL in definitie (asteptat true)",
+      "v": "true"
+    },
+    {
+      "k": "guest_announcements: coloanele, in ordine (asteptat aceleasi 11)",
+      "v": "id:uuid,driver_id:uuid,description:text,location:text,status:text,created_at:timestamp with time zone,truck_make:text,truck_model:text,truck_year:smallint,lat_approx:numeric,lng_approx:numeric"
+    },
+    {
+      "k": "guest_announcements: SELECT pentru anon / authenticated (asteptat true|true)",
+      "v": "true|true"
+    },
+    {
+      "k": "guest_announcements: comentariul migrarii (asteptat true)",
+      "v": "true"
+    },
+    {
+      "k": "guest_announcements_near: EXECUTE pentru anon (asteptat true)",
+      "v": "true"
+    },
+    {
+      "k": "istoric migrari (ultimele 6 versiuni; 20261205000100 dupa repair)",
+      "prod": "20261111000200,20261111000300,20261112000100,20261112000200,20261113000100,20261205000100",
+      "ci": "20261031000300",
+      "why": "istoricul migrărilor: pe producție îl scrie `supabase migration repair` după 04; în CI migrările se aplică cu psql, deci istoricul local are doar baseline-ul"
+    }
+  ]
+}

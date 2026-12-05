@@ -1,23 +1,6 @@
 {
   "packages": [
     {
-      "id": "faza-3",
-      "title": "Faza 3 (push prin coadă, moderare)",
-      "migrations": ["20261102000100_push_queue", "20261102000200_reports_moderation"]
-    },
-    {
-      "id": "faza-6",
-      "title": "Faza 6 (ciorne, opt-in Market, Apple, storage-gc, retenție, export)",
-      "migrations": [
-        "20261109000100_announcement_drafts",
-        "20261109000200_market_push_optin",
-        "20261109000300_apple_tokens",
-        "20261109000400_storage_gc",
-        "20261109000500_retention",
-        "20261109000600_export_my_data"
-      ]
-    },
-    {
       "id": "faza-8",
       "title": "Faza 8 (consimțământ, sesizări publice)",
       "migrations": ["20261110000100_terms_consent", "20261110000200_public_reports"]
@@ -46,6 +29,11 @@
       "id": "faza-5",
       "title": "Faza 5, varianta B: 20261113000100_unread_counts_mark_read",
       "migrations": ["20261113000100_unread_counts_mark_read"]
+    },
+    {
+      "id": "oaspeti-locatie",
+      "title": "20261205000100_anon_hide_announcement_location (locația scrisă de șofer ascunsă oaspeților)",
+      "migrations": ["20261205000100_anon_hide_announcement_location"]
     }
   ]
 }

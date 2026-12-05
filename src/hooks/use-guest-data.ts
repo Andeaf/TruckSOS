@@ -8,10 +8,10 @@ import {
   type MarketPhotoWithUrl,
   type MarketSort,
 } from '@/hooks/use-market';
+import { guestAnnouncementToAnnouncement } from '@/lib/guest-announcement';
 import { signedUrls } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import type {
-  Announcement,
   ChannelMessage,
   GuestAnnouncement,
   GuestChannel,
@@ -65,13 +65,6 @@ const MECHANICS_LIMIT = 200;
 const CHANNEL_MESSAGES_LIMIT = 50;
 const PHOTOS_LIMIT = 20;
 
-/** `numeric` din PostgREST poate veni ca string — îl normalizăm la număr (sau null). */
-function toNumberOrNull(value: unknown): number | null {
-  if (value == null) return null;
-  const n = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(n) ? n : null;
-}
-
 /** Profilurile (doar câmpurile publice) pentru un set de id-uri, ca hartă id → profil. */
 async function fetchGuestProfilesByIds(ids: string[]): Promise<Record<string, GuestProfile>> {
   const unique = [...new Set(ids.filter(Boolean))];
@@ -94,33 +87,6 @@ async function fetchGuestProfilesByIds(ids: string[]): Promise<Record<string, Gu
 /** Utilizatorul public din profilul de oaspete (cel șters/banat lipsește din view → null). */
 function toPublicUser(p: GuestProfile | undefined): PublicUser | null {
   return p ? { full_name: p.full_name, avatar_path: p.avatar_path, deleted_at: null } : null;
-}
-
-/**
- * Anunțul de oaspete pe forma `Announcement` folosită de carduri și de hartă: coordonatele
- * APROXIMATIVE (~1 km) iau locul celor exacte, câmpurile pe care oaspetele nu le vede rămân goale.
- */
-export function guestAnnouncementToAnnouncement(g: GuestAnnouncement): Announcement {
-  return {
-    id: g.id,
-    driver_id: g.driver_id,
-    description: g.description,
-    location: g.location,
-    status: g.status,
-    mechanic_id: null,
-    truck_make: g.truck_make,
-    truck_model: g.truck_model,
-    truck_year: g.truck_year,
-    plate_number: null,
-    chassis_number: null,
-    latitude: toNumberOrNull(g.lat_approx),
-    longitude: toNumberOrNull(g.lng_approx),
-    hidden_from_history: false,
-    source_lang: null,
-    source_lang_detected: false,
-    created_at: g.created_at,
-    updated_at: g.created_at,
-  };
 }
 
 // ── Anunțuri ────────────────────────────────────────────────────────────────

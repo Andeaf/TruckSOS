@@ -1202,6 +1202,7 @@
     "loadErrorTitle": "Nu am putut încărca datele",
     "loadErrorDescription": "Verifică conexiunea la internet și trage în jos ca să reîncerci.",
     "approxLocation": "Poziție aproximativă (~1 km). Locul exact îl vezi după ce îți faci cont.",
+    "approxArea": "Zonă aproximativă (~1 km)",
     "actionsHint": "Fă-ți cont gratuit ca să trimiți o ofertă sau să-i scrii șoferului.",
     "channelReadOnly": "Citești ca vizitator. Fă-ți cont ca să scrii.",
     "photoPlaceholder": "Poză — fă-ți cont ca s-o vezi",
@@ -1339,7 +1340,7 @@
   "publicReport": {
     "title": "Sesizare",
     "intro": "Dacă ai văzut în TruckSOS un anunț, un mesaj din canal, un profil sau un anunț Market care încalcă legea sau Termenii noștri, spune-ne aici. Nu ai nevoie de cont.",
-    "timeline": "Primești o confirmare la adresa indicată; decidem în 48 de ore pentru conținut vădit ilegal, respectiv 7 zile în rest, și îți comunicăm decizia pe e-mail. Autorul conținutului poate contesta în 14 zile.",
+    "timeline": "Îți confirmăm primirea pe e-mail, de regulă în aceeași zi; decidem în 48 de ore pentru conținut vădit ilegal, respectiv 7 zile în rest, și îți comunicăm decizia pe e-mail. Și tu, și autorul conținutului puteți contesta decizia în 6 luni.",
     "typeLabel": "Ce raportezi",
     "type": {
       "announcement": "Anunț de depanare",
@@ -1357,7 +1358,7 @@
     "declaration": "Declar cu bună-credință că informațiile din această sesizare sunt corecte și complete.",
     "privacyNote": "Adresa de e-mail și conținutul sesizării sunt folosite doar pentru a o trata și a-ți răspunde; se păstrează 12 luni după închidere. Nu le comunicăm autorului conținutului.",
     "submit": "Trimite sesizarea",
-    "sent": "Am primit sesizarea ta; vei primi confirmarea și decizia la {{email}}.",
+    "sent": "Am primit sesizarea ta. Îți confirmăm primirea pe e-mail la {{email}}, de regulă în aceeași zi, și tot acolo îți comunicăm decizia.",
     "emailAlternative": "Poți sesiza și prin e-mail la abuse@trucksos.net.",
     "errorTarget": "Lipește un link sau un identificator valid.",
     "errorEmail": "Avem nevoie de o adresă de e-mail validă ca să-ți putem răspunde.",
