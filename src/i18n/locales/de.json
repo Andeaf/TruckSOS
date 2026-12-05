@@ -1337,7 +1337,7 @@
   "publicReport": {
     "title": "Meldung",
     "intro": "Wenn du in TruckSOS eine Anzeige, eine Kanalnachricht, ein Profil oder eine Marktplatz-Anzeige gesehen hast, die gegen das Gesetz oder unsere Bedingungen verstößt, sag es uns hier. Du brauchst kein Konto.",
-    "timeline": "Wir bestätigen den Eingang per E-Mail, in der Regel noch am selben Tag; wir entscheiden innerhalb von 48 Stunden bei offensichtlich rechtswidrigen Inhalten, sonst innerhalb von 7 Tagen, und teilen dir die Entscheidung per E-Mail mit. Der Verfasser des Inhalts kann innerhalb von 14 Tagen widersprechen.",
+    "timeline": "Wir bestätigen den Eingang per E-Mail, in der Regel noch am selben Tag; wir entscheiden innerhalb von 48 Stunden bei offensichtlich rechtswidrigen Inhalten, sonst innerhalb von 7 Tagen, und teilen dir die Entscheidung per E-Mail mit. Gegen die Entscheidung kannst du ebenso wie der Verfasser innerhalb von 6 Monaten widersprechen.",
     "typeLabel": "Was du meldest",
     "type": {
       "announcement": "Pannenmeldung",

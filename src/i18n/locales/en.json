@@ -1337,7 +1337,7 @@
   "publicReport": {
     "title": "Report",
     "intro": "If you have seen in TruckSOS an announcement, a channel message, a profile or a Market listing that breaks the law or our Terms, tell us here. You do not need an account.",
-    "timeline": "We confirm receipt by e-mail, usually the same day; we decide within 48 hours for manifestly illegal content, respectively 7 days otherwise, and tell you the decision by e-mail. The author of the content can contest within 14 days.",
+    "timeline": "We confirm receipt by e-mail, usually the same day; we decide within 48 hours for manifestly illegal content, respectively 7 days otherwise, and tell you the decision by e-mail. Both you and the author of the content can contest the decision within 6 months.",
     "typeLabel": "What you are reporting",
     "type": {
       "announcement": "Breakdown announcement",

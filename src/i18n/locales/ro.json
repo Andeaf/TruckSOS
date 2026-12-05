@@ -1340,7 +1340,7 @@
   "publicReport": {
     "title": "Sesizare",
     "intro": "Dacă ai văzut în TruckSOS un anunț, un mesaj din canal, un profil sau un anunț Market care încalcă legea sau Termenii noștri, spune-ne aici. Nu ai nevoie de cont.",
-    "timeline": "Îți confirmăm primirea pe e-mail, de regulă în aceeași zi; decidem în 48 de ore pentru conținut vădit ilegal, respectiv 7 zile în rest, și îți comunicăm decizia pe e-mail. Autorul conținutului poate contesta în 14 zile.",
+    "timeline": "Îți confirmăm primirea pe e-mail, de regulă în aceeași zi; decidem în 48 de ore pentru conținut vădit ilegal, respectiv 7 zile în rest, și îți comunicăm decizia pe e-mail. Și tu, și autorul conținutului puteți contesta decizia în 6 luni.",
     "typeLabel": "Ce raportezi",
     "type": {
       "announcement": "Anunț de depanare",
