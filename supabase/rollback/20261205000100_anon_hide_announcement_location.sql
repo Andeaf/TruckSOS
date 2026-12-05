@@ -36,7 +36,7 @@ BEGIN
   IF NOT has_column_privilege('anon', 'public.announcements', 'location', 'SELECT') THEN
     RAISE EXCEPTION 'rollback anon_hide_location: anon nu are SELECT (location)';
   END IF;
-  IF NOT coalesce('security_invoker=true' = ANY ((SELECT reloptions FROM pg_class WHERE oid = 'public.guest_announcements'::regclass)), false) THEN
+  IF NOT coalesce((SELECT reloptions FROM pg_class WHERE oid = 'public.guest_announcements'::regclass) @> ARRAY['security_invoker=true'], false) THEN
     RAISE EXCEPTION 'rollback anon_hide_location: guest_announcements a pierdut security_invoker (ar ocoli RLS-ul)';
   END IF;
   IF pg_get_viewdef('public.guest_announcements'::regclass, true) LIKE '%NULL::text%' THEN

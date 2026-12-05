@@ -46,7 +46,7 @@ BEGIN
                   WHERE r.ev_class = 'public.guest_announcements'::regclass AND d.refobjid = 'app.announcements'::regclass) THEN
     RAISE EXCEPTION 'anon_hide_location: guest_announcements nu citește app.announcements';
   END IF;
-  IF NOT coalesce('security_invoker=true' = ANY ((SELECT reloptions FROM pg_class WHERE oid = 'public.guest_announcements'::regclass)), false) THEN
+  IF NOT coalesce((SELECT reloptions FROM pg_class WHERE oid = 'public.guest_announcements'::regclass) @> ARRAY['security_invoker=true'], false) THEN
     RAISE EXCEPTION 'anon_hide_location: guest_announcements nu e security_invoker (stare neașteptată)';
   END IF;
   IF NOT has_column_privilege('anon', 'public.announcements', 'location', 'SELECT') THEN
@@ -95,7 +95,7 @@ BEGIN
   IF NOT has_column_privilege('authenticated', 'public.announcements', 'location', 'SELECT') THEN
     RAISE EXCEPTION 'anon_hide_location: authenticated nu mai vede location';
   END IF;
-  IF NOT coalesce('security_invoker=true' = ANY ((SELECT reloptions FROM pg_class WHERE oid = 'public.guest_announcements'::regclass)), false) THEN
+  IF NOT coalesce((SELECT reloptions FROM pg_class WHERE oid = 'public.guest_announcements'::regclass) @> ARRAY['security_invoker=true'], false) THEN
     RAISE EXCEPTION 'anon_hide_location: guest_announcements a pierdut security_invoker (ar ocoli RLS-ul)';
   END IF;
   IF pg_get_viewdef('public.guest_announcements'::regclass, true) NOT LIKE '%NULL::text AS location%' THEN

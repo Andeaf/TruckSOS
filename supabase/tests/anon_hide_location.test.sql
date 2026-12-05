@@ -65,7 +65,7 @@ select is((select coalesce(location, 'NULL') from public.guest_announcements whe
 reset role;
 
 -- ── 12–15. Catalogul ──────────────────────────────────────────────────────────────────────────
-select ok('security_invoker=true' = any ((select reloptions from pg_class where oid = 'public.guest_announcements'::regclass)),
+select ok(coalesce((select reloptions from pg_class where oid = 'public.guest_announcements'::regclass) @> array['security_invoker=true'], false),
           '12. guest_announcements rămâne security_invoker');
 select is(has_column_privilege('anon', 'public.announcements', 'location', 'SELECT')::text || '|'
           || has_column_privilege('anon', 'public.announcements', 'lat_approx', 'SELECT')::text || '|'
