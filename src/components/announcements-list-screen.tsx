@@ -23,6 +23,7 @@ import {
 import { useResolvedScheme } from '@/hooks/use-settings';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/hooks/use-auth';
+import { useCancelOnBack } from '@/hooks/use-cancel-on-back';
 import {
   useMyAnnouncements,
   cancelAnnouncement,
@@ -127,6 +128,10 @@ export function AnnouncementsListScreen() {
     setSelectionMode(false);
     setSelectedIds(new Set());
   }
+
+  // Back (Android) / Escape (web) anulează întâi selecția; ieșirea din ecran o anulează și ea.
+  // Abonarea se face la intrarea în selecție, deci după useExitConfirm al rutei: e chemată înaintea lui.
+  useCancelOnBack(selectionMode, exitSelection);
 
   const handleDeleteSelected = useCallback(() => {
     const selected = announcements.filter((a) => selectedIds.has(a.id));

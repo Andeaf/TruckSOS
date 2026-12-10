@@ -15,6 +15,7 @@ import { useChannels, useChannelUnreadCount } from '@/hooks/use-channel-chat';
 import { TabIcon } from '@/components/ui/tab-icon';
 import { useMarketBadge } from '@/hooks/use-market-badge';
 import { formatBadge } from '@/lib/badge';
+import { CONVERSATIONS_LIST_TARGET } from '@/lib/cancel-on-back';
 
 export default function DriverLayout() {
   const theme = useTheme();
@@ -91,7 +92,9 @@ export default function DriverLayout() {
           // Tap pe tab-ul Chat → mereu lista de conversații, nu un chat rămas deschis
           tabPress: (e) => {
             e.preventDefault();
-            navigation.navigate('conversations', { screen: 'index' });
+            // `pop`: scoate din stivă chatul / canalul deschis, nu pune o listă nouă peste el
+            // (altfel Back-ul din listă ducea înapoi în canal — bug-ul din 10 dec 2026).
+            navigation.navigate('conversations', CONVERSATIONS_LIST_TARGET);
             refreshMarket();
           },
         })}

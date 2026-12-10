@@ -11,6 +11,11 @@
 
 $ErrorActionPreference = 'Stop'
 
+# Cheia PUBLICĂ a widget-ului Cloudflare Turnstile "TruckSOS" (hostname trucksos.net), aceeași ca
+# în eas.json. Pusă aici, în mediul procesului, ca build-ul web să n-o ia din .env-ul local
+# (Expo nu suprascrie o variabilă deja definită în proces). Secretul e doar în Edge Functions.
+$env:EXPO_PUBLIC_CAPTCHA_SITE_KEY = '0x4AAAAAAGpAa6aX8zTM2jeW'
+
 npx expo export --platform web
 if ($LASTEXITCODE -ne 0) { throw "expo export a eșuat" }
 

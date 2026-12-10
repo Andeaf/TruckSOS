@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { RequiredMark } from '@/components/ui/input';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import type { Truck } from '@/types/database';
 
@@ -84,6 +85,8 @@ export function TruckFormSheet({ visible, initialData, onSave, onClose }: TruckF
     setLoading(false);
   }
 
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(visible, onClose);
   return (
     <Modal
       visible={visible}

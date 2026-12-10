@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ListRow, RowGroup, SwitchRow } from '@/components/ui/list-row';
 import { Radius, Spacing } from '@/constants/theme';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 import { useAuth } from '@/hooks/use-auth';
 import { useChannelPushPref } from '@/hooks/use-channel-push-pref';
 import { useTheme } from '@/hooks/use-theme';
@@ -37,6 +38,8 @@ export function ChannelSettingsSheet({
   const { session } = useAuth();
   const { enabled, toggle } = useChannelPushPref(channelId, session?.user.id);
 
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(visible, onClose);
   return (
     <Modal
       visible={visible}

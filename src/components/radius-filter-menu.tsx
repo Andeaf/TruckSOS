@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import { RADIUS_FILTER_STANDARD, useRadiusFilter } from '@/hooks/use-radius-filter';
 
@@ -78,6 +79,8 @@ export const RadiusFilterMenu = forwardRef<RadiusFilterMenuHandle>(function Radi
   // să rămână proaspăt la fiecare randare.
   useImperativeHandle(ref, () => ({ open }));
 
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(anchor != null, close);
   return (
     <>
       <Pressable

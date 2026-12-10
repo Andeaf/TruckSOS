@@ -18,6 +18,7 @@ import { RequiredMark } from '@/components/ui/input';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import { addTruck } from '@/hooks/use-trucks';
 import type { Truck } from '@/types/database';
@@ -107,6 +108,8 @@ export function TruckPickerSheet({
     handleClose();
   }
 
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(visible, handleClose);
   return (
     <Modal
       visible={visible}

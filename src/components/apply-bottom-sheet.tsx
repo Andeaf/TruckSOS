@@ -17,6 +17,7 @@ import { RequiredMark } from '@/components/ui/input';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { SUPPORTED_CURRENCIES, DEFAULT_CURRENCY } from '@/constants/currencies';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 import { usePushPermissionRequest } from '@/hooks/use-push-permission-request';
 import { useTheme } from '@/hooks/use-theme';
 import { useSubmitGuard } from '@/hooks/use-submit-guard';
@@ -111,6 +112,8 @@ export function ApplyBottomSheet({
     requestPushPermission('application-sent');
   }
 
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(visible, handleClose);
   return (
     <Modal
       visible={visible}

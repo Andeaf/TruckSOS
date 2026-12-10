@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
 import { Radius, Spacing } from '@/constants/theme';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 
 /**
  * Player full-screen pentru videoclipurile din chat (23 aug). Aceeași filozofie
@@ -26,6 +27,8 @@ export function VideoPlayerModal({ url, onClose }: VideoPlayerModalProps) {
     p.play();
   });
 
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(true, onClose);
   return (
     <Modal
       visible
