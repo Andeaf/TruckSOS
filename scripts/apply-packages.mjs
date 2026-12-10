@@ -21,13 +21,14 @@
 //   node scripts/apply-packages.mjs build <pachet> --out <dir>   scrie fișierele unui pachet direct în <dir>
 //   node scripts/apply-packages.mjs build --all --out <dir>      scrie toate pachetele în <dir>/<pachet>/
 //   node scripts/apply-packages.mjs sums                         rescrie supabase/gate/apply/SHA256SUMS (după o schimbare de surse)
-//   node scripts/apply-packages.mjs verify <pachet> <fișier> <ieșire.json>
-//        compară ieșirea de pe producție a unui fișier 00 / 02b / 05 (JSON-ul scris de `supabase db query`) cu
+//   node scripts/apply-packages.mjs verify <pachet> <fișier> <ieșire .out>
+//        compară ieșirea de pe producție a unui fișier 00 / 02b / 05 (ce scrie `supabase db query`: JSON sau tabel) cu
 //        așteptările din expect.json, coloana de producție.
 // Verificarea fără bază (`node scripts/production-order.mjs check`) folosește funcțiile exportate de aici.
 //
 // Doar module încorporate: jobul `prod-order` nu rulează `npm ci`.
 
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -47,7 +48,7 @@ const short = (text) => sha256(text).slice(0, 16);
 /** Citește supabase/gate/apply/packages.json → lista pachetelor, în ordinea aplicării. Aruncă la formă greșită. */
 export function loadPackages() {
   const raw = JSON.parse(readLf(join(APPLY_DIR, 'packages.json')));
-  if (!Array.isArray(raw.packages) || raw.packages.length === 0) throw new Error('packages.json: lipsește lista `packages`');
+  if (!Array.isArray(raw.packages)) throw new Error('packages.json: lipsește lista `packages`');
   const seen = new Set();
   return raw.packages.map((p) => {
     if (typeof p.id !== 'string' || !/^[a-z0-9-]+$/.test(p.id)) throw new Error(`packages.json: id invalid: ${JSON.stringify(p.id)}`);
@@ -104,7 +105,7 @@ export function buildPackage(pkg) {
     `-- ${pkg.title} — ${what}.\n` +
     `-- Generat de scripts/apply-packages.mjs (pachetul „${pkg.id}”) din:\n` +
     [...migrations, ...rollbacks, fingerprintSource, ...extra].map((f) => `--   ${f.path}  sha256:${short(f.sql)}`).join('\n') +
-    '\n-- Pe producție: npx supabase db query --linked -f <acest fișier> > <ieșire .out>\n\n';
+    '\n-- Pe producție: npx supabase db query --linked -o json -f <acest fișier> > <ieșire .out>\n\n';
   const fpTable = (name) => `CREATE TEMP TABLE ${name} ON COMMIT DROP AS\n${fingerprint};\n`;
   const applied = migrations.map((m) => banner(`migrarea ${m.path.split('/').pop().replace(/\.sql$/, '')}`) + m.sql + '\n').join('');
   const versions = [...pkg.migrations].reverse().map((m) => m.slice(0, 14)).join(' ');
@@ -154,7 +155,7 @@ export function sumsText(packages) {
     const { files } = buildPackage(pkg);
     for (const name of [...files.keys()].sort()) lines.push(`${sha256(files.get(name))}  ${pkg.id}/${name}`);
   }
-  return `${lines.join('\n')}\n`;
+  return lines.length > 0 ? `${lines.join('\n')}\n` : '';
 }
 
 // ── așteptările (expect.json) ────────────────────────────────────────────────────────────────────────────────
@@ -374,15 +375,47 @@ function writePackage(pkg, dir) {
   return !stale;
 }
 
-function parseOutput(path) {
+function decodeOutput(bytes) {
+  const text = bytes[0] === 0xff && bytes[1] === 0xfe ? bytes.toString('utf16le') : bytes.toString('utf8');
+  return text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+}
+
+function parseTable(text, name) {
+  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l !== '');
+  const cells = (line) => line.split('│').slice(1, -1).map((c) => c.trim());
+  const rowLines = lines.filter((l) => l.startsWith('│') && l.endsWith('│'));
+  if (rowLines.length === 0) throw new Error(`${name}: tabelul nu are niciun rând`);
+  const columns = cells(rowLines[0]);
+  const ki = columns.indexOf('k');
+  const vi = columns.indexOf('v');
+  if (ki < 0 || vi < 0) throw new Error(`${name}: antetul tabelului nu are coloanele „k” și „v” (are: ${columns.join(', ')})`);
+  return rowLines.slice(1).map((line, i) => {
+    const row = cells(line);
+    if (row.length !== columns.length) throw new Error(`${name}: rândul ${i + 1} al tabelului are ${row.length} celule în loc de ${columns.length}`);
+    return { k: row[ki], v: row[vi] };
+  });
+}
+
+export function parseOutput(bytes, name = 'ieșirea') {
+  const text = decodeOutput(Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes, 'utf8')).trim();
+  if (text.startsWith('┌')) return parseTable(text, name);
   let parsed;
   try {
-    parsed = JSON.parse(readLf(path));
+    parsed = JSON.parse(text);
   } catch {
-    throw new Error(`${path}: nu e JSON (aștept ieșirea lui \`supabase db query\`, cu cheia „rows”)`);
+    throw new Error(`${name}: nu e nici JSON, nici tabelul lui \`supabase db query\``);
   }
-  if (!Array.isArray(parsed.rows)) throw new Error(`${path}: nu are cheia „rows” (ieșirea \`supabase db query\`)`);
-  return parsed.rows.map((r) => ({ k: String(r.k), v: r.v === null || r.v === undefined ? '' : String(r.v) }));
+  const rows = Array.isArray(parsed) ? parsed : parsed?.rows;
+  if (!Array.isArray(rows)) throw new Error(`${name}: JSON fără rânduri (aștept un tablou sau un obiect cu cheia „rows”)`);
+  return rows.map((r) => ({ k: String(r.k), v: r.v === null || r.v === undefined ? '' : String(r.v) }));
+}
+
+function findPackage(id) {
+  const listed = loadPackages().find((p) => p.id === id);
+  if (listed) return listed;
+  if (typeof id !== 'string' || !/^[a-z0-9-]+$/.test(id)) return undefined;
+  const dir = join(APPLY_DIR, id);
+  return existsSync(join(dir, 'expect.json')) ? { id, dir } : undefined;
 }
 
 function main(argv) {
@@ -413,15 +446,15 @@ function main(argv) {
   }
   if (command === 'verify') {
     const [id, file, path] = rest;
-    const pkg = loadPackages().find((p) => p.id === id);
+    const pkg = findPackage(id);
     const key = (file ?? '').replace(/\.sql$/, '');
     if (!pkg || !ROW_FILES.includes(key) || !path) {
-      console.error(`folosire: apply-packages.mjs verify <pachet> <${ROW_FILES.join(' | ')}> <ieșire.json>`);
+      console.error(`folosire: apply-packages.mjs verify <pachet> <${ROW_FILES.join(' | ')}> <ieșire .out>`);
       return 2;
     }
     const expected = loadExpect(pkg)[key];
     if (!expected) throw new Error(`${pkg.id}: expect.json nu are „${key}”`);
-    const result = compareRows(expected, parseOutput(path), 'prod');
+    const result = compareRows(expected, parseOutput(readFileSync(path), path), 'prod');
     for (const r of result.rows) {
       const tail = r.status === 'FAIL' ? `  (așteptat: ${r.expected})` : r.status === 'INFO' ? `  (informativ: ${r.why})` : '';
       console.log(`${r.status.padEnd(4)}  ${r.k} = ${r.actual}${tail}`);

@@ -1,0 +1,26 @@
+[
+  {
+    "k": "unread_counts() = numaratoarea 1.0.x prin RLS (asteptat OK: identic)",
+    "v": "OK: identic"
+  },
+  {
+    "k": "channel_unread_count() = numaratoarea 1.0.x prin RLS (asteptat OK: identic)",
+    "v": "OK: identic"
+  },
+  {
+    "k": "mark_conversation_read: cursor intors, nu in viitor, nu inapoi (asteptat OK)",
+    "v": "OK"
+  },
+  {
+    "k": "dupa citire, conversatia nu mai apare in unread_counts() (asteptat OK: 0)",
+    "v": "OK: 0"
+  },
+  {
+    "k": "mark_channel_read fara p_at: cursor intors, nu in viitor (asteptat OK)",
+    "v": "OK"
+  },
+  {
+    "k": "1.0.x: upsert direct pe message_reads ca authenticated (asteptat OK)",
+    "v": "OK"
+  }
+]

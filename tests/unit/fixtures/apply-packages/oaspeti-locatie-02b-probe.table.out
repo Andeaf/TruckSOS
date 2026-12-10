@@ -1,0 +1,10 @@
+┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────┬──────────────┐
+│ k                                                                                                             │ v            │
+├───────────────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────┤
+│ anon: select location din public.announcements (asteptat OK: 42501)                                           │ OK: 42501    │
+│ anon: select id, lat_approx, lng_approx din public.announcements (asteptat OK: permis)                        │ OK: permis   │
+│ anon: randuri in guest_announcements = anunturile deschise (asteptat OK: egal; altfel security_invoker lipsa) │ OK: egal     │
+│ anon: randuri din guest_announcements cu location (asteptat 0)                                                │ 0            │
+│ anon: randuri din guest_announcements_near cu location (asteptat 0)                                           │ 0            │
+│ authenticated (soferul): location intreaga in public.announcements (asteptat OK: intreaga)                    │ OK: intreaga │
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────┴──────────────┘
