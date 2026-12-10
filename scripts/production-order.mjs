@@ -113,9 +113,10 @@ function checkOrder({ applied, pending, problems }) {
 function printOrder({ applied, pending }) {
   console.log('Pe producție (starea de la care pornește repetiția):');
   applied.forEach((f, i) => console.log(`  ${String(i).padStart(2, '0')}  ${f}`));
-  console.log('De aplicat, în ordinea de producție (pe pachete):');
+  const packages = loadPackages();
+  console.log(packages.length > 0 ? 'De aplicat, în ordinea de producție (pe pachete):' : 'De aplicat: nimic — producția e la zi.');
   let n = 0;
-  for (const pkg of loadPackages()) {
+  for (const pkg of packages) {
     console.log(`  pachetul ${pkg.id} — ${pkg.title}`);
     for (const m of pkg.migrations) console.log(`    ${String((n += 1)).padStart(2, '0')}  ${m}.sql`);
   }
@@ -323,6 +324,7 @@ function run(order, args) {
   console.log('── 3. Trecerea 1: pachetele de aplicare (00 → 01 → 02 → 03 → 02b → 04 → 05), în ordinea de producție ──');
   const packages = loadPackages();
   saveText('SHA256SUMS', sumsText(packages).trimEnd());
+  if (packages.length === 0) console.log('  0 pachete de aplicat: producția e la zi.');
   /** Pachetele aplicate, în ordine: { name, args (ale lui 06), before }. */
   const appliedPackages = [];
   let current = fpProduction;
@@ -484,7 +486,7 @@ function run(order, args) {
   const sweep = rollBackInReverse({ db, steps: appliedPackages, record, save, saveText, prefix: 'rb06', what: '06' });
   if (sweep.current !== null) current = sweep.current;
   save('rolled-back.txt', current);
-  let backToProduction = false;
+  let backToProduction = packages.length === 0 && reachedProduction;
   if (appliedPackages.length > 0 && sweep.all) {
     const d = diffLines(fpProduction, current);
     backToProduction = d.same;
@@ -530,7 +532,11 @@ function run(order, args) {
   const summary = [
     '### Repetiția ordinii de producție',
     '',
-    `${failed.length === 0 ? 'Toate verificările au trecut.' : `**${failed.length} verificare(i) picată(e).**`} Pachete de aplicat: ${packages.length} (${pending.length} migrări); aplicate: ${appliedPackages.length}.`,
+    `${failed.length === 0 ? 'Toate verificările au trecut.' : `**${failed.length} verificare(i) picată(e).**`} ${
+      packages.length === 0
+        ? `0 pachete de aplicat; producția e la zi (${applied.length} migrări în [applied]). Verificat: controlul baseline-ului și că ordinea din [applied] dă aceeași amprentă ca ordinea numelui; nu există pachete de repetat sau de dat înapoi.`
+        : `Pachete de aplicat: ${packages.length} (${pending.length} migrări); aplicate: ${appliedPackages.length}.`
+    }`,
     '',
     '| | Pas | Rezultat |',
     '|---|---|---|',
@@ -568,7 +574,11 @@ if (problems.length > 0) {
 }
 printOrder(order);
 if (mode === 'check') {
-  console.log(`production-order: OK (${order.applied.length} pe producție, ${order.pending.length} de aplicat în ${loadPackages().length} pachete; sumele pachetelor corespund)`);
+  console.log(
+    order.pending.length === 0
+      ? `production-order: OK (${order.applied.length} pe producție, 0 de aplicat: producția e la zi; packages.json și SHA256SUMS sunt goale)`
+      : `production-order: OK (${order.applied.length} pe producție, ${order.pending.length} de aplicat în ${loadPackages().length} pachete; sumele pachetelor corespund)`,
+  );
   process.exit(0);
 }
 

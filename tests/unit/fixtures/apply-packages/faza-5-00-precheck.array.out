@@ -1,0 +1,42 @@
+[
+  {
+    "k": "functiile fazei 5 care exista deja (asteptat 0; altfel migrarea e deja aplicata -\u003e STOP)",
+    "v": "0"
+  },
+  {
+    "k": "faza 4 aplicata: app.profiles exista (asteptat true)",
+    "v": "true"
+  },
+  {
+    "k": "indexurile folosite exista: idx_messages_conversation_created | idx_channel_messages_channel_created (asteptat true|true)",
+    "v": "true|true"
+  },
+  {
+    "k": "publicatia supabase_realtime: cele 5 tabele ale chatului (asteptat 5; altfel migrarea se opreste singura)",
+    "v": "5"
+  },
+  {
+    "k": "triggerul aaa_created_at_server (20261112000200) pe messages + channel_messages (asteptat 2 = 20261112000200 e aplicata inaintea fazei 5, ordinea hotarata; 0 = inca neaplicata -\u003e vezi documentul)",
+    "v": "2"
+  },
+  {
+    "k": "authenticated: INSERT|UPDATE pe message_reads si pe channel_reads (asteptat true|true|true|true: drumul 1.0.x, upsert direct)",
+    "v": "true|true|true|true"
+  },
+  {
+    "k": "messages cu created_at NULL (informativ; asemenea randuri nu se numara ca necitite intr-o conversatie niciodata deschisa)",
+    "v": "0"
+  },
+  {
+    "k": "mesaje NESTERSE cu created_at in viitor, peste 5 minute: messages|channel_messages (informativ; asteptat 0|0)",
+    "v": "0|0"
+  },
+  {
+    "k": "cursoare de citire in viitor, peste 5 minute: message_reads|channel_reads (informativ; sunt aduse inapoi la primul apel mark_*_read)",
+    "v": "0|0"
+  },
+  {
+    "k": "istoric migrari (ultimele 6 versiuni)",
+    "v": "20261110000200,20261111000100,20261111000200,20261111000300,20261112000100,20261112000200"
+  }
+]

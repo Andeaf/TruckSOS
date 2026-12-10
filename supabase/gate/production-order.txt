@@ -5,8 +5,10 @@
 # 20261112000100). Jobul `db-tests` le aplică doar în ordinea numelui; aici e ordinea reală, iar `prod-order`
 # verifică că rezultatul e același.
 #
-# Ordinea hotărâtă pe 15 nov 2026: 3 → 6 → 8 → 9-A → 20261112000100 → 9-B → 20261112000200 → 5. Fazele 3 și 6 sunt
-# aplicate pe producție din 1 dec 2026 și au trecut la [applied]; [pending] începe cu faza 8.
+# Ordinea hotărâtă pe 15 nov 2026: 3 → 6 → 8 → 9-A → 20261112000100 → 9-B → 20261112000200 → 5, apoi oaspeti-locatie
+# (20261205000100) la capăt. Fazele 3 și 6 sunt aplicate pe producție din 1 dec 2026; restul, pe 10 dec 2026, în ordinea
+# de aici, din pachetele de pe main 46be438. Toate au trecut la [applied]; [pending] e gol: producția e la zi, iar
+# `prod-order` verifică doar că ordinea din [applied] dă aceeași amprentă ca ordinea numelui.
 # Faza 9-A stă DUPĂ faza 8 pentru rollback: supabase/rollback/20261110000200_public_reports.sql refuză cât timp există
 # admin_health() (9.4), deci în ordinea inversă 9-A trebuie dat înapoi înaintea fazei 8 (CI 43572323666 a arătat
 # refuzul cu 9-A aplicat înaintea fazei 8; CI 43573167091 a trecut cu ordinea de aici).
@@ -37,22 +39,23 @@
 20261109000400_storage_gc.sql
 20261109000500_retention.sql
 20261109000600_export_my_data.sql
-
-[pending]
-# faza 8 — consimțământ + sesizări publice
+# faza 8 — consimțământ + sesizări publice (pachetul faza-8, aplicat pe 10 dec 2026 la 09:35:58 UTC)
 20261110000100_terms_consent.sql
 20261110000200_public_reports.sql
-# faza 9, pachetul A (9.1 + 9.4)
+# faza 9, pachetul A (9.1 + 9.4) (pachetul faza-9a, aplicat pe 10 dec 2026 la 10:21:07 UTC)
 20261111000100_client_errors.sql
 20261111000300_health.sql
-# exportul include sesizările depuse
+# exportul include sesizările depuse (pachetul export-sesizari, aplicat pe 10 dec 2026 la 10:37:12 UTC)
 20261112000100_export_reports_filed.sql
-# faza 9, pachetul B (9.3)
+# faza 9, pachetul B (9.3) (pachetul faza-9b, aplicat pe 10 dec 2026 la 10:52:59 UTC)
 20261111000200_kicks_push_secret.sql
-# created_at al mesajelor pus de server
+# created_at al mesajelor pus de server (pachetul created-at, aplicat pe 10 dec 2026 la 20:25:47 UTC)
 20261112000200_messages_created_at_server.sql
-# faza 5 (varianta B) — numărătoarea de necitite și cursoarele de citire pe server
+# faza 5 (varianta B) — numărătoarea de necitite și cursoarele de citire pe server (pachetul faza-5, aplicat pe
+# 10 dec 2026 la 20:32:42 UTC)
 20261113000100_unread_counts_mark_read.sql
-# locația scrisă de șofer ascunsă oaspeților (decizia din 5 dec 2026; pachetul oaspeti-locatie). Nu depinde de nimic
-# din [pending]; se aplică pe producție ÎNAINTE de publicarea textelor legale 1.1 (politica de confidențialitate, §3).
+# locația scrisă de șofer ascunsă oaspeților, decizia din 5 dec 2026 (pachetul oaspeti-locatie, aplicat pe 10 dec 2026
+# la 20:57:55 UTC, înaintea publicării textelor legale 1.1)
 20261205000100_anon_hide_announcement_location.sql
+
+[pending]
