@@ -195,7 +195,7 @@ export default function ForgotPasswordScreen() {
 
               <Button title={t('auth.forgot.resetButton')} onPress={handleReset} loading={loading} />
 
-              <Pressable onPress={sendCode} disabled={cooldown > 0}>
+              <Pressable onPress={sendCode} disabled={cooldown > 0 || loading}>
                 <ThemedText
                   style={[styles.link, styles.centered, cooldown > 0 && styles.dimmed]}>
                   {cooldown > 0

@@ -168,7 +168,20 @@ export default function RegisterScreen() {
     if (err) setError(err);
   }
 
+  // Dublu tap pe „Retrimite”: a doua apăsare ar pleca imediat (captcha-ul e ocupat → null) și ar
+  // invalida codul din primul e-mail. O singură retrimitere în zbor.
+  const resendingRef = useRef(false);
   async function handleResend() {
+    if (resendingRef.current) return;
+    resendingRef.current = true;
+    try {
+      await resend();
+    } finally {
+      resendingRef.current = false;
+    }
+  }
+
+  async function resend() {
     setError('');
     const captchaToken = await getCaptchaToken();
     const { error: err } = await supabase.auth.resend({

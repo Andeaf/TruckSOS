@@ -7,7 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { Radius, Spacing } from '@/constants/theme';
-import { CAPTCHA_SITE_KEY, captchaConfigured, registerNativeCaptcha } from '@/lib/captcha';
+import { CAPTCHA_SITE_KEY, captchaConfigured, registerNativeCaptcha, type CaptchaAttempt } from '@/lib/captcha';
 
 /**
  * Gazda captcha-ului Turnstile pe telefon (26 oct 2026, PLAN_1.1_FIX 1.8, decizia D10, OK David).
@@ -18,12 +18,14 @@ import { CAPTCHA_SITE_KEY, captchaConfigured, registerNativeCaptcha } from '@/li
  * Cloudflare cere totuși o interacțiune (`before-interactive-callback`), foaia devine vizibilă cu
  * widget-ul și un buton de anulare. `getCaptchaToken()` din lib/captcha.ts apelează handler-ul
  * înregistrat aici; fără cheie configurată nu se montează nimic.
+ *
+ * Termenul (fail-open, 3 s; 30 s doar după cererea de interacțiune) e în lib/captcha.ts
+ * (`withCaptchaDeadline`): când expiră, semnalul închide foaia și WebView-ul.
  */
 
-const TOKEN_TIMEOUT_MS = 30_000;
 const BASE_URL = 'https://trucksos.net';
 
-type Pending = { resolve: (token: string | null) => void; timer: ReturnType<typeof setTimeout> };
+type Pending = { resolve: (token: string | null) => void; onInteractive: () => void };
 
 function widgetHtml(siteKey: string): string {
   // Fără caractere care ar putea închide atributul: cheia e [A-Za-z0-9_-].
@@ -52,7 +54,6 @@ export function CaptchaHost() {
   const finish = (token: string | null) => {
     const p = pendingRef.current;
     if (!p) return;
-    clearTimeout(p.timer);
     pendingRef.current = null;
     setPending(null);
     setInteractive(false);
@@ -62,17 +63,24 @@ export function CaptchaHost() {
   useEffect(() => {
     if (Platform.OS === 'web' || !captchaConfigured()) return;
     registerNativeCaptcha(
-      () =>
+      ({ signal, onInteractive }: CaptchaAttempt) =>
         new Promise<string | null>((resolve) => {
           // O singură cerere o dată: a doua primește null (nu blocăm UI-ul).
-          if (pendingRef.current) {
+          if (pendingRef.current || signal.aborted) {
             resolve(null);
             return;
           }
-          const timer = setTimeout(() => finish(null), TOKEN_TIMEOUT_MS);
-          const p = { resolve, timer };
+          const p = { resolve, onInteractive };
           pendingRef.current = p;
           setPending(p);
+          // Termen expirat (lib/captcha.ts) → foaia și WebView-ul dispar.
+          signal.addEventListener(
+            'abort',
+            () => {
+              if (pendingRef.current === p) finish(null);
+            },
+            { once: true },
+          );
         }),
     );
     return () => registerNativeCaptcha(null);
@@ -89,7 +97,10 @@ export function CaptchaHost() {
       return;
     }
     if (msg.type === 'token' && typeof msg.token === 'string') finish(msg.token);
-    else if (msg.type === 'interactive') setInteractive(true);
+    else if (msg.type === 'interactive') {
+      setInteractive(true);
+      pendingRef.current?.onInteractive();
+    }
     else if (msg.type === 'error' || msg.type === 'expired') finish(null);
   };
 
