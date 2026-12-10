@@ -20,6 +20,7 @@ import { HeaderGradient, HeaderGradientDirection, Radius, Shadows, Spacing } fro
 import { useResolvedScheme } from '@/hooks/use-settings';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/hooks/use-auth';
+import { useCancelOnBack } from '@/hooks/use-cancel-on-back';
 import { conversationActivityAt, useConversations, deleteConversations, otherParticipant, startDirectConversation, useUnreadCounts, type ChatParticipant, type ConversationWithDetails } from '@/hooks/use-chat';
 import { useChannels, useChannelUnreadCount } from '@/hooks/use-channel-chat';
 import { useSignedUrls } from '@/hooks/use-signed-urls';
@@ -285,6 +286,9 @@ export default function MechanicConversationsScreen() {
     setSelectionMode(false);
     setSelectedIds(new Set());
   }
+
+  // Back (Android) / Escape (web) anulează întâi selecția; ieșirea din ecran o anulează și ea.
+  useCancelOnBack(selectionMode, exitSelection);
 
   const handleDeleteSelected = useCallback(() => {
     Alert.alert(

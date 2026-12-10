@@ -13,6 +13,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useBack } from '@/hooks/use-back';
+import { useCancelOnBack } from '@/hooks/use-cancel-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import { hideFromHistory, useHistory, type HistoryAnnouncement } from '@/hooks/use-history';
 import { useMyRatingFor } from '@/hooks/use-ratings';
@@ -143,6 +144,9 @@ export default function DriverHistoryScreen() {
     setSelectionMode(false);
     setSelectedIds(new Set());
   }
+
+  // Back (Android) / Escape (web) anulează întâi selecția; ieșirea din ecran o anulează și ea.
+  useCancelOnBack(selectionMode, exitSelection);
 
   // Ascunderea e SOFT: anunțul dispare din istoric, dar rămâne în DB (rating-ul din
   // 9.4 depinde de existența anunțului `resolved`). Mesajul îi spune asta șoferului.

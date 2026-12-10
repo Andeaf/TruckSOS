@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import { useSubmitGuard } from '@/hooks/use-submit-guard';
 import { REPORT_REASONS, submitReport, type ReportReason } from '@/hooks/use-reports';
@@ -101,6 +102,8 @@ export function ReportSheet({
     onSubmitted();
   }
 
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(visible, onClose);
   return (
     <Modal
       visible={visible}

@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 import {
   SEARCH_MIN_LENGTH,
   fetchRecentRecommendedMechanics,
@@ -76,6 +77,8 @@ export function MechanicPickerSheet({
   );
   const urls = useSignedUrls(avatarPaths);
 
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(visible, onClose);
   return (
     <Modal
       visible={visible}

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { StackedColumns, type ChartBucket, type ChartSeries } from '@/components/admin/stacked-columns';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 import {
   fetchAnnouncementsSeries,
   fetchUsersSeries,
@@ -231,6 +232,8 @@ export function StatsChartModal({ kind, onClose }: Props) {
       : t('admin.dashboard.chart.hint');
   const pending = '…';
 
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(kind !== null, onClose);
   return (
     <Modal visible={kind !== null} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>

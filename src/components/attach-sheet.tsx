@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -52,6 +53,8 @@ export function AttachSheet({ visible, title, options, onClose }: AttachSheetPro
     pending?.();
   }
 
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(visible, onClose);
   return (
     <Modal
       visible={visible}

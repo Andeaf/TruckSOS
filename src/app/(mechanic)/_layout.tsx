@@ -18,6 +18,7 @@ import { useMarketBadge } from '@/hooks/use-market-badge';
 import { OpenAnnouncementsProvider } from '@/hooks/use-open-announcements';
 import { RadiusFilterProvider } from '@/hooks/use-radius-filter';
 import { formatBadge } from '@/lib/badge';
+import { CONVERSATIONS_LIST_TARGET } from '@/lib/cancel-on-back';
 
 export default function MechanicLayout() {
   // RadiusFilterProvider trebuie să învelească componenta care citește `useRadiusFilter`
@@ -159,7 +160,9 @@ function MechanicTabs() {
           // Tap pe tab-ul Chat → mereu lista de conversații, nu un chat rămas deschis
           tabPress: (e) => {
             e.preventDefault();
-            navigation.navigate('conversations', { screen: 'index' });
+            // `pop`: scoate din stivă chatul / canalul deschis, nu pune o listă nouă peste el
+            // (altfel Back-ul din listă ducea înapoi în canal — bug-ul din 10 dec 2026).
+            navigation.navigate('conversations', CONVERSATIONS_LIST_TARGET);
             refreshFeed();
             refreshApps();
             refreshMarket();

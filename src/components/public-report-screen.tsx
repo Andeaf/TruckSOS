@@ -74,14 +74,17 @@ export function PublicReportScreen() {
     if (!captchaConfigured()) return setError(t('publicReport.errorCaptcha'));
     setLoading(true);
     // Fără timeout, pe o rețea care atârnă butonul ar rămâne în „loading” la nesfârșit (review 10 nov).
+    // Cele 15 s pornesc DUPĂ token: așteptarea captcha-ului (și rezolvarea interactivă) nu le consumă.
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const token = await getCaptchaToken();
+      // Aici tokenul e obligatoriu (EF report-public îl verifică): 10 s fără interacțiune (la Auth 3 s).
+      const token = await getCaptchaToken({ quickMs: 10_000 });
       if (!token) {
         setError(t('publicReport.errorCaptcha'));
         return;
       }
+      timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
       const res = await fetch(ENDPOINT, {
         method: 'POST',
         signal: abort.signal,

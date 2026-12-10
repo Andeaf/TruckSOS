@@ -9,6 +9,7 @@ import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Shadows, Spacing } from '@/constants/theme';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/components/web-sidebar';
 import {
@@ -320,6 +321,8 @@ function ContextModal({
   // evidențiat și scroll-ul pornește centrat pe el (onLayout ne dă y-ul lui).
   const scrollRef = useRef<ScrollView>(null);
   const messages = context?.messages ?? null;
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(context !== null, onClose);
   return (
     <Modal visible={context !== null} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
@@ -387,6 +390,7 @@ function ConversationModal({
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const locale = LOCALE_MAP[i18n.language] ?? 'ro-RO';
+  useCloseOnBlur(data !== null, onClose);
   return (
     <Modal visible={data !== null} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>

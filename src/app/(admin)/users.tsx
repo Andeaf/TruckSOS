@@ -22,6 +22,7 @@ import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Shadows, Spacing } from '@/constants/theme';
+import { useCloseOnBlur } from '@/hooks/use-cancel-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/components/web-sidebar';
 import {
@@ -233,6 +234,8 @@ function UserDetailModal({
     });
   }
 
+  // Ecranul pierde focusul (alt tab, Back în browser, notificare) → foaia se închide.
+  useCloseOnBlur(detail !== null, onClose);
   return (
     <Modal visible={detail !== null} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
@@ -363,6 +366,7 @@ function BanModal({
     });
   }
 
+  useCloseOnBlur(visible, onClose);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       {/* Modalul e centrat vertical: pe iOS, fără KAV, tastatura ar acoperi butonul de
@@ -490,6 +494,7 @@ function EditProfileModal({
     });
   }
 
+  useCloseOnBlur(visible, onClose);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       {/* KAV la rădăcina Modalului, ca la BanModal (PLAN_FAZA17.md K3). */}

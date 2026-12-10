@@ -21,15 +21,71 @@ const SITE_KEY = process.env.EXPO_PUBLIC_CAPTCHA_SITE_KEY ?? '';
 /** Cheia publică a widget-ului (goală = captcha neconfigurat în acest build). */
 export const CAPTCHA_SITE_KEY = SITE_KEY;
 
+/**
+ * Fail-open (10 dec 2026): fără token în `CAPTCHA_QUICK_MS` (fără rețea, rețea slabă, script blocat,
+ * domeniu respins, Cloudflare care nu răspunde), cererea de Auth pleacă FĂRĂ token. Cu comutatorul
+ * din Supabase oprit, trece ca înainte. Termenul se prelungește la `CAPTCHA_INTERACTIVE_MS` (de la
+ * începutul cererii) doar dacă Turnstile cere o interacțiune: atunci utilizatorul vede widget-ul
+ * (și, pe telefon, butonul de anulare), deci nu e blocat.
+ */
+export const CAPTCHA_QUICK_MS = 3_000;
+export const CAPTCHA_INTERACTIVE_MS = 30_000;
+
+/** Ce primește o încercare de token: semnalul de renunțare și anunțul „Turnstile cere interacțiune”. */
+export interface CaptchaAttempt {
+  /** Se declanșează când termenul a expirat: widget-ul trebuie scos, promisiunea poate întoarce null. */
+  signal: AbortSignal;
+  onInteractive: () => void;
+}
+
+/**
+ * Rulează o încercare de token cu termenul de mai sus. Nu aruncă niciodată: eroare, termen expirat
+ * sau `null` de la încercare → `null`.
+ */
+export function withCaptchaDeadline(
+  attempt: (ctx: CaptchaAttempt) => Promise<string | null>,
+  quickMs: number = CAPTCHA_QUICK_MS,
+): Promise<string | null> {
+  const controller = new AbortController();
+  const startedAt = Date.now();
+  return new Promise<string | null>((resolve) => {
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const settle = (token: string | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (token === null) controller.abort();
+      resolve(token);
+    };
+    timer = setTimeout(() => settle(null), quickMs);
+    const onInteractive = () => {
+      if (settled) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => settle(null), Math.max(0, CAPTCHA_INTERACTIVE_MS - (Date.now() - startedAt)));
+    };
+    let pending: Promise<string | null>;
+    try {
+      pending = attempt({ signal: controller.signal, onInteractive });
+    } catch {
+      settle(null);
+      return;
+    }
+    pending.then(
+      (token) => settle(token),
+      () => settle(null),
+    );
+  });
+}
+
 /** Pe telefon tokenul vine din WebView-ul montat de `CaptchaHost` (components/captcha-host.tsx). */
-type NativeCaptchaHandler = () => Promise<string | null>;
+type NativeCaptchaHandler = (ctx: CaptchaAttempt) => Promise<string | null>;
 let nativeHandler: NativeCaptchaHandler | null = null;
 export function registerNativeCaptcha(handler: NativeCaptchaHandler | null): void {
   nativeHandler = handler;
 }
 const SCRIPT_ID = 'trucksos-turnstile';
 const SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-const TOKEN_TIMEOUT_MS = 30_000;
 
 interface TurnstileApi {
   render: (
@@ -38,6 +94,7 @@ interface TurnstileApi {
       sitekey: string;
       appearance?: 'always' | 'execute' | 'interaction-only';
       callback: (token: string) => void;
+      'before-interactive-callback'?: () => void;
       'error-callback'?: () => void;
       'expired-callback'?: () => void;
     },
@@ -81,9 +138,11 @@ function loadScript(): Promise<TurnstileApi> {
   return scriptPromise;
 }
 
-async function webToken(): Promise<string | null> {
+async function webToken({ signal, onInteractive }: CaptchaAttempt): Promise<string | null> {
   if (typeof document === 'undefined') return null;
+  // Încărcarea scriptului nu are timeout propriu: termenul din withCaptchaDeadline o depășește.
   const turnstile = await loadScript();
+  if (signal.aborted) return null;
   const container = document.createElement('div');
   // În afara ecranului cât e invizibil; Turnstile îl aduce în față doar dacă cere interacțiune.
   container.style.position = 'fixed';
@@ -104,22 +163,15 @@ async function webToken(): Promise<string | null> {
   };
   try {
     return await new Promise<string | null>((resolve) => {
-      const timer = setTimeout(() => resolve(null), TOKEN_TIMEOUT_MS);
+      // Termen expirat → widget-ul se scoate (finally), ca să nu apară mai târziu fără rost.
+      signal.addEventListener('abort', () => resolve(null), { once: true });
       widgetId = turnstile.render(container, {
         sitekey: SITE_KEY,
         appearance: 'interaction-only',
-        callback: (token) => {
-          clearTimeout(timer);
-          resolve(token);
-        },
-        'error-callback': () => {
-          clearTimeout(timer);
-          resolve(null);
-        },
-        'expired-callback': () => {
-          clearTimeout(timer);
-          resolve(null);
-        },
+        'before-interactive-callback': onInteractive,
+        callback: (token) => resolve(token),
+        'error-callback': () => resolve(null),
+        'expired-callback': () => resolve(null),
       });
     });
   } finally {
@@ -137,13 +189,22 @@ export function captchaConfigured(): boolean {
  * disponibil pe platformă sau nu s-a putut obține (serverul decide atunci: fără captcha pornit
  * cererea trece; cu captcha pornit răspunde cu o eroare tradusă de `auth-errors`).
  */
-export async function getCaptchaToken(): Promise<string | null> {
+export async function getCaptchaToken(options?: {
+  /**
+   * Termenul fără interacțiune. Implicit 3 s (Auth: tokenul e opțional cât comutatorul din Supabase
+   * e oprit). Sesizarea publică îl cere obligatoriu (EF report-public) → îi dă un termen mai lung.
+   */
+  quickMs?: number;
+}): Promise<string | null> {
   if (!captchaConfigured()) return null;
-  try {
-    if (Platform.OS !== 'web') return nativeHandler ? await nativeHandler() : null;
-    return await webToken();
-  } catch (e) {
-    console.warn('[captcha] Turnstile indisponibil:', e instanceof Error ? e.message : e);
-    return null;
-  }
+  const handler = Platform.OS === 'web' ? webToken : nativeHandler;
+  if (!handler) return null;
+  return withCaptchaDeadline(async (ctx) => {
+    try {
+      return await handler(ctx);
+    } catch (e) {
+      console.warn('[captcha] Turnstile indisponibil:', e instanceof Error ? e.message : e);
+      return null;
+    }
+  }, options?.quickMs);
 }
