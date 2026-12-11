@@ -1,6 +1,6 @@
 /**
  * Corecții peste tipurile generate (`./supabase.ts`) pentru view-urile `public.announcements`,
- * `public.profiles` și `public.guest_announcements` (1.1, după faza 4).
+ * `public.profiles`, `public.guest_announcements` (1.1, după faza 4) și `public.moderation_notices`.
  *
  * De ce există: din faza 4, `announcements` și `profiles` sunt VIEW-uri security_invoker peste
  * `app.announcements` / `app.profiles`. `supabase gen types` le pune în `Views` cu TOATE coloanele
@@ -242,7 +242,8 @@ type DatabaseOverrides = {
           },
         ];
       };
-      // Cheie nouă (lipsește din tipul generat): MergeDeep o adaugă neschimbată (`B[K]`).
+      // View-ul e și în tipul generat (din 1 dec 2026): MergeDeep îmbină în adâncime, deci Row îl înlocuiește
+      // coloană cu coloană, iar Insert `never` înlocuiește tot obiectul generat.
       moderation_notices: {
         Row: ModerationNoticeRow;
         Insert: never;
