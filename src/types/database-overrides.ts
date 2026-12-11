@@ -1,6 +1,6 @@
 /**
  * Corecții peste tipurile generate (`./supabase.ts`) pentru view-urile `public.announcements`,
- * `public.profiles` și `public.guest_announcements` (1.1, după faza 4).
+ * `public.profiles`, `public.guest_announcements` (1.1, după faza 4) și `public.moderation_notices`.
  *
  * De ce există: din faza 4, `announcements` și `profiles` sunt VIEW-uri security_invoker peste
  * `app.announcements` / `app.profiles`. `supabase gen types` le pune în `Views` cu TOATE coloanele
@@ -29,11 +29,10 @@
  * - moderation_notices (8, PLAN_1.1_FIX 7.9; migrarea 20261102000200_reports_moderation.sql):
  *   id, user_id, kind (uniunea literală din CHECK-ul tabelului), reason, target_type, target_id,
  *   created_at, read_at; Insert `never`, Update doar `read_at` (singura coloană cu GRANT UPDATE),
- *   Relationships []. View-ul nu există încă în `supabase.ts` generat — se compară la primul
- *   gen:types de după aplicarea 3.3 pe producție (atunci `kind` vine `string | null` și toate
- *   coloanele `| null`). ATENȚIE la acel moment: MergeDeep îmbină în adâncime, deci `Update` va
- *   primi și coloanele generate (nu doar `read_at`), iar `Insert: never` peste un obiect generat
- *   trebuie re-verificat (probă de tipuri: `insert(...)` și `update({ reason })` trebuie să pice).
+ *   Relationships []. În `supabase.ts` generat (din 1 dec 2026) view-ul are `kind` `string | null`,
+ *   toate coloanele `| null` și Insert/Update cu toate coloanele: MergeDeep îmbină în adâncime, deci
+ *   celelalte coloane din `Update` sunt închise explicit cu `never`. Probă de tipuri (11 dec 2026):
+ *   `insert(...)` și `update({ reason })` pică la typecheck, `update({ read_at })` trece.
  *
  * `*` = coloană mascată cu CASE în view: rămâne `| null` în `Row` chiar dacă e NOT NULL în tabel
  * (push_enabled, lang, market_push_enabled, mention_push_enabled), pentru că view-ul o întoarce
@@ -42,18 +41,10 @@
  * `created_at` / `updated_at` au DEFAULT now() dar NU sunt NOT NULL în tabel → `| null` în `Row`.
  * `status` / `role` rămân `string` (text + CHECK în baza de date), ca la generator.
  *
- * Funcții încă negenerate (migrări din repo neaplicate pe proiectul legat; după aplicare, la
- * următorul `npm run gen:types`, intrarea de aici se poate scoate — forma generată e aceeași):
- * - accept_terms / my_terms_status (faza 8.2, 20261110000100): (p_version, p_source?) → jsonb; fără argumente → jsonb.
- * - report_client_error (faza 9.1, 20261111000100): 7 argumente text → jsonb `{ ok }`.
- * - admin_client_errors (faza 9.1, 20261111000100): p_hours?, p_limit? (integer) → jsonb.
- * - admin_health (faza 9.4, 20261111000300): fără argumente → jsonb.
- * - unread_counts (faza 5, 20261113000100): fără argumente → TABLE(conversation_id uuid, unread integer).
- * - channel_unread_count (faza 5, 20261113000100): p_channel (uuid) → integer.
- * - mark_conversation_read / mark_channel_read (faza 5, 20261113000100): (p_conversation | p_channel,
- *   p_at? timestamptz) → timestamptz (cursorul rezultat).
+ * Funcțiile fazelor 5, 8.2, 9.1 și 9.4 și coloanele fazei 8.3 pe `reports` sunt în `supabase.ts` din
+ * `gen:types` de pe 11 dec 2026 (după aplicarea pe producție); intrările lor de mână au fost scoase.
  */
-import type { Database as GeneratedDatabase, Json } from './supabase';
+import type { Database as GeneratedDatabase } from './supabase';
 
 /**
  * Îmbinare recursivă de tipuri obiect: cheile din B câștigă, cheile doar din A rămân neatinse.
@@ -194,37 +185,8 @@ type ModerationNoticeRow = {
   read_at: string | null;
 };
 
-/** Faza 8.3 (20261110000200): `reports.reporter_id` devine nullable (sesizări publice) și apar 4 coloane noi; tipul generat
- *  le va avea după `gen:types` de după aplicarea migrării pe producție — atunci intrarea de aici se scoate. */
-type ReportsOverride = {
-  Row: {
-    reporter_id: string | null;
-    announcement_id: string | null;
-    source: string;
-    reporter_email: string | null;
-    reporter_lang: string | null;
-  };
-  Insert: {
-    reporter_id?: string | null;
-    announcement_id?: string | null;
-    source?: string;
-    reporter_email?: string | null;
-    reporter_lang?: string | null;
-  };
-  Update: {
-    reporter_id?: string | null;
-    announcement_id?: string | null;
-    source?: string;
-    reporter_email?: string | null;
-    reporter_lang?: string | null;
-  };
-};
-
 type DatabaseOverrides = {
   public: {
-    Tables: {
-      reports: ReportsOverride;
-    };
     Views: {
       announcements: {
         Row: AnnouncementRow;
@@ -280,7 +242,8 @@ type DatabaseOverrides = {
           },
         ];
       };
-      // Cheie nouă (lipsește din tipul generat): MergeDeep o adaugă neschimbată (`B[K]`).
+      // View-ul e și în tipul generat (din 1 dec 2026): MergeDeep îmbină în adâncime, deci Row îl înlocuiește
+      // coloană cu coloană, iar Insert `never` înlocuiește tot obiectul generat.
       moderation_notices: {
         Row: ModerationNoticeRow;
         Insert: never;
@@ -298,31 +261,6 @@ type DatabaseOverrides = {
         };
         Relationships: [];
       };
-    };
-    Functions: {
-      // Forma generatorului pentru funcțiile fără argumente (`Args: never`, ca admin_dashboard_stats).
-      // Faza 8.2 (C8.2): consimțământul la Termeni; p_source = 'signup' | 'update' (DEFAULT 'update').
-      accept_terms: { Args: { p_version: string; p_source?: string }; Returns: Json };
-      my_terms_status: { Args: never; Returns: Json };
-      report_client_error: {
-        Args: {
-          p_app_build: string;
-          p_error_type: string;
-          p_message: string;
-          p_os_version: string;
-          p_platform: string;
-          p_screen: string;
-          p_stack: string;
-        };
-        Returns: Json;
-      };
-      admin_client_errors: { Args: { p_hours?: number; p_limit?: number }; Returns: Json };
-      admin_health: { Args: never; Returns: Json };
-      // Faza 5 (varianta B): necititele într-o singură interogare + cursorul de citire scris pe server.
-      unread_counts: { Args: never; Returns: { conversation_id: string; unread: number }[] };
-      channel_unread_count: { Args: { p_channel: string }; Returns: number };
-      mark_conversation_read: { Args: { p_conversation: string; p_at?: string }; Returns: string };
-      mark_channel_read: { Args: { p_channel: string; p_at?: string }; Returns: string };
     };
   };
 };

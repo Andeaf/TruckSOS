@@ -296,7 +296,7 @@
       "resendCooldown": "Poți cere alt cod în {{s}}s",
       "errorCode": "Introdu codul de 6 cifre primit pe email.",
       "spamHint": "Nu găsești emailul? Verifică și folderul Spam.",
-      "validityHint": "Codul e valabil 60 de minute. Emailul poate întârzia câteva minute.",
+      "validityHint": "Codul e valabil 10 minute. Emailul poate întârzia câteva minute.",
       "resentNotice": "Am trimis un cod nou. Codul din emailul anterior nu mai e valabil.",
       "changeEmail": "Adresă de email greșită? Corecteaz-o",
       "linkHint": "Poți apăsa și linkul din e-mail.",

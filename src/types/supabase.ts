@@ -1281,6 +1281,7 @@ export type Database = {
       }
       reports: {
         Row: {
+          announcement_id: string | null
           content_snapshot: string | null
           created_at: string
           details: string | null
@@ -1291,11 +1292,15 @@ export type Database = {
           message_table: string | null
           reason: string
           reported_user_id: string
-          reporter_id: string
+          reporter_email: string | null
+          reporter_id: string | null
+          reporter_lang: string | null
+          source: string
           status: string
         }
         ComputedFields: never
         Insert: {
+          announcement_id?: string | null
           content_snapshot?: string | null
           created_at?: string
           details?: string | null
@@ -1306,10 +1311,14 @@ export type Database = {
           message_table?: string | null
           reason: string
           reported_user_id: string
-          reporter_id: string
+          reporter_email?: string | null
+          reporter_id?: string | null
+          reporter_lang?: string | null
+          source?: string
           status?: string
         }
         Update: {
+          announcement_id?: string | null
           content_snapshot?: string | null
           created_at?: string
           details?: string | null
@@ -1320,10 +1329,27 @@ export type Database = {
           message_table?: string | null
           reason?: string
           reported_user_id?: string
-          reporter_id?: string
+          reporter_email?: string | null
+          reporter_id?: string | null
+          reporter_lang?: string | null
+          source?: string
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "reports_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "announcements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "guest_announcements"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "reports_listing_id_fkey"
             columns: ["listing_id"]
@@ -1596,7 +1622,7 @@ export type Database = {
           id?: string | null
           lat_approx?: number | null
           lng_approx?: number | null
-          location?: string | null
+          location?: never
           status?: string | null
           truck_make?: string | null
           truck_model?: string | null
@@ -1609,7 +1635,7 @@ export type Database = {
           id?: string | null
           lat_approx?: number | null
           lng_approx?: number | null
-          location?: string | null
+          location?: never
           status?: string | null
           truck_make?: string | null
           truck_model?: string | null
@@ -2000,9 +2026,17 @@ export type Database = {
         Args: { p_application_id: string }
         Returns: string
       }
+      accept_terms: {
+        Args: { p_source?: string; p_version: string }
+        Returns: Json
+      }
       admin_ban_user: {
         Args: { p_reason: string; p_uid: string; p_until?: string }
         Returns: undefined
+      }
+      admin_client_errors: {
+        Args: { p_hours?: number; p_limit?: number }
+        Returns: Json
       }
       admin_dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_delete_announcement: {
@@ -2021,6 +2055,7 @@ export type Database = {
         Args: { p_id: string; p_reason?: string }
         Returns: undefined
       }
+      admin_health: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_list_channel_messages: { Args: { p_limit?: number }; Returns: Json }
       admin_list_recent_announcements: {
         Args: { p_limit?: number }
@@ -2076,6 +2111,7 @@ export type Database = {
         Returns: undefined
       }
       block_user: { Args: { p_target: string }; Returns: undefined }
+      channel_unread_count: { Args: { p_channel: string }; Returns: number }
       claim_push_batch: {
         Args: { p_limit?: number }
         Returns: {
@@ -2233,6 +2269,18 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      insert_public_report: {
+        Args: {
+          p_details: string
+          p_email: string
+          p_ip_hash: string
+          p_lang?: string
+          p_reason: string
+          p_target_id: string
+          p_target_type: string
+        }
+        Returns: Json
+      }
       is_admin: { Args: { p_uid?: string }; Returns: boolean }
       is_banned: { Args: { p_uid?: string }; Returns: boolean }
       is_block_between: { Args: { p_a: string; p_b: string }; Returns: boolean }
@@ -2244,6 +2292,15 @@ export type Database = {
         Args: { p_conversation_id: string }
         Returns: boolean
       }
+      mark_channel_read: {
+        Args: { p_at?: string; p_channel: string }
+        Returns: string
+      }
+      mark_conversation_read: {
+        Args: { p_at?: string; p_conversation: string }
+        Returns: string
+      }
+      my_terms_status: { Args: Record<PropertyKey, never>; Returns: Json }
       notify_mechanics_new_announcement: {
         Args: {
           p_announcement: Omit<
@@ -2335,6 +2392,18 @@ export type Database = {
       reject_application: {
         Args: { p_application_id: string }
         Returns: undefined
+      }
+      report_client_error: {
+        Args: {
+          p_app_build: string
+          p_error_type: string
+          p_message: string
+          p_os_version: string
+          p_platform: string
+          p_screen: string
+          p_stack: string
+        }
+        Returns: Json
       }
       repost_announcement: {
         Args: { p_announcement_id: string }
@@ -2433,6 +2502,13 @@ export type Database = {
       store_apple_token: {
         Args: { p_refresh_token: string; p_user_id: string }
         Returns: undefined
+      }
+      unread_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          conversation_id: string
+          unread: number
+        }[]
       }
       user_lang: { Args: { p_user_id: string }; Returns: string }
       withdraw_application: {

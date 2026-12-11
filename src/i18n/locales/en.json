@@ -296,7 +296,7 @@
       "resendCooldown": "You can request another code in {{s}}s",
       "errorCode": "Enter the 6-digit code from the email.",
       "spamHint": "Can't find the email? Check your Spam folder too.",
-      "validityHint": "The code is valid for 60 minutes. The email may take a few minutes to arrive.",
+      "validityHint": "The code is valid for 10 minutes. The email may take a few minutes to arrive.",
       "resentNotice": "We sent a new code. The code from the previous email no longer works.",
       "changeEmail": "Wrong email address? Fix it",
       "linkHint": "You can also tap the link in the email.",
