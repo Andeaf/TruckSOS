@@ -296,7 +296,7 @@
       "resendCooldown": "Neuer Code möglich in {{s}}s",
       "errorCode": "Gib den 6-stelligen Code aus der E-Mail ein.",
       "spamHint": "E-Mail nicht gefunden? Sieh auch im Spam-Ordner nach.",
-      "validityHint": "Der Code ist 60 Minuten gültig. Die E-Mail kann einige Minuten brauchen.",
+      "validityHint": "Der Code ist 10 Minuten gültig. Die E-Mail kann einige Minuten brauchen.",
       "resentNotice": "Wir haben einen neuen Code gesendet. Der Code aus der vorherigen E-Mail ist nicht mehr gültig.",
       "changeEmail": "Falsche E-Mail-Adresse? Korrigieren",
       "linkHint": "Du kannst auch auf den Link in der E-Mail tippen.",
