@@ -1,0 +1,96 @@
+{
+  "00-precheck": [
+    { "k": "app.review_accounts exista (asteptat false; true = migrarea e deja aplicata -> STOP)", "v": "false" },
+    { "k": "triggere zz_review_isolation | politici *review_isolation* (asteptat 0|0)", "v": "0|0" },
+    { "k": "triggere pe app.push_queue (asteptat 0: garda noua e singura)", "v": "0" },
+    { "k": "search_mechanics | search_users | guest_search_mechanics: corpul de azi (asteptat true|true|true)", "v": "true|true|true" },
+    {
+      "k": "conturile review.* (dupa id) in auth.users (pe productie 2)",
+      "prod": "2",
+      "ci": "0",
+      "why": "conturile review.driver / review.mechanic există doar pe producție (create pe 30 iul 2026); în CI tabelul rămâne gol"
+    },
+    {
+      "k": "conturile review.*: numele afisate de azi (sofer | mecanic)",
+      "prod": "Demo Driver (Play Review) | Demo Mechanic (Play Review)",
+      "ci": "-",
+      "why": "conturile review.* există doar pe producție"
+    },
+    { "k": "conturile review.*: banate pana la (informativ; banul se ridica DOAR dupa aplicare)", "info": "banul pus pe 14 dec 2026 (până pe 21 dec); se ridică din panoul de admin abia după 04 + 05" },
+    {
+      "k": "istoric migrari (ultimele 6 versiuni)",
+      "prod": "20261111000200,20261111000300,20261112000100,20261112000200,20261113000100,20261205000100",
+      "ci": "20261031000300",
+      "why": "istoricul migrărilor: pe producție îl scrie `supabase migration repair` după 04; în CI migrările se aplică cu psql, deci istoricul local are doar baseline-ul"
+    }
+  ],
+  "02b-probe-as-client": [
+    { "k": "D publica un anunt: randuri push_queue pentru conturi care nu sunt demo, pe TOATA baza (asteptat 0)", "v": "0" },
+    { "k": "D publica un anunt: randuri push_queue pentru mecanicul demo M (asteptat 1)", "v": "1" },
+    { "k": "mecanicul real X: anuntul demo in public.announcements | in open_announcements_near | anuntul real in feed (asteptat 0|0|1)", "v": "0|0|1" },
+    { "k": "oaspete (anon): anuntul demo in guest_announcements | guest_announcements_near | anuntul real (asteptat 0|0|1)", "v": "0|0|1" },
+    { "k": "anuntul demo vazut de M (demo) | de admin; anuntul real vazut de M (asteptat 1|1|1)", "v": "1|1|1" },
+    { "k": "D scrie in canalul comunitatii (asteptat OK: 42501)", "v": "OK: 42501" },
+    { "k": "D porneste conversatie cu mecanicul real X (asteptat OK: 42501)", "v": "OK: 42501" },
+    { "k": "D porneste conversatie cu M (demo) si cu adminul (asteptat OK: permis|permis)", "v": "OK: permis|permis" },
+    { "k": "D trimite mesaj lui M si adminului: push spre M | spre admin (asteptat 1|1)", "v": "1|1" },
+    { "k": "mecanicul real X porneste conversatie cu D si ii scrie (asteptat OK: permis)", "v": "OK: permis" },
+    { "k": "D raspunde in conversatia cu X (asteptat OK: 42501)", "v": "OK: 42501" },
+    { "k": "M (demo) candideaza la anuntul real al lui R (asteptat OK: 42501)", "v": "OK: 42501" },
+    { "k": "M (demo) candideaza la anuntul lui D (asteptat OK: permis)", "v": "OK: permis" },
+    { "k": "Market demo vazut de X: market_listings | search_market_listings | anon guest_market_listings (asteptat 0|0|0)", "v": "0|0|0" },
+    { "k": "Market demo: push spre conturi care nu sunt demo, pe TOATA baza | spre M (asteptat 0|1)", "v": "0|1" },
+    { "k": "X (real): M in search_mechanics | D/M in search_users | X insusi in search_mechanics (asteptat false|false|true)", "v": "false|false|true" },
+    { "k": "M in search_mechanics pentru D | admin; D in search_users pentru admin; M in guest_search_mechanics (anon) (asteptat true|true|true|false)", "v": "true|true|true|false" },
+    { "k": "D: favorit pe X real | sesizare pe X | favorit pe M demo (asteptat OK: 42501|OK: 42501|OK: permis)", "v": "OK: 42501|OK: 42501|OK: permis" },
+    { "k": "D vede anuntul real: randuri in announcement_views (asteptat 0)", "v": "0" },
+    { "k": "profilul demo dupa id: X vede D si M in public.profiles | anon vede M in guest_profiles (asteptat 2|1)", "v": "2|1" },
+    { "k": "EXPLAIN (ANALYZE) open_announcements_near ca mecanic real: mediana a 7 rulari, ms inainte | dupa", "info": "timpii depind de date și de încărcarea serverului; se compară înainte / după, în aceeași tranzacție" },
+    { "k": "EXPLAIN (ANALYZE) search_mechanics ca mecanic real: mediana a 7 rulari, ms inainte | dupa", "info": "timpii depind de date și de încărcarea serverului" },
+    { "k": "EXPLAIN (ANALYZE) search_market_listings ca mecanic real: mediana a 7 rulari, ms inainte | dupa", "info": "timpii depind de date și de încărcarea serverului" },
+    { "k": "bench: randuri sarite sau in eroare (asteptat -)", "v": "-" },
+    {
+      "k": "conturile review.* reale: numele afisate dupa migrare (sofer | mecanic)",
+      "prod": "Cont demo pentru recenzori (nu răspunde) | Cont demo pentru recenzori (nu răspunde)",
+      "ci": "-",
+      "why": "conturile review.* există doar pe producție"
+    }
+  ],
+  "05-post-apply-check": [
+    {
+      "k": "app.review_accounts: conturile demo (pe productie 2)",
+      "prod": "2",
+      "ci": "0",
+      "why": "conturile review.* există doar pe producție; în CI tabelul rămâne gol"
+    },
+    {
+      "k": "conturile demo = review.driver si review.mechanic, dupa id (pe productie true)",
+      "prod": "true",
+      "ci": "",
+      "why": "conturile review.* există doar pe producție (în CI comparația dă NULL)"
+    },
+    { "k": "politici RESTRICTIVE review_isolation | triggere zz_review_isolation (asteptat 5|9)", "v": "5|9" },
+    { "k": "clientul nu citeste app.review_accounts: SELECT anon | authenticated (asteptat false|false)", "v": "false|false" },
+    { "k": "EXECUTE: review_account_ids anon | viewer_sees_review_content anon | viewer_sees_review_content authenticated (asteptat true|false|true)", "v": "true|false|true" },
+    { "k": "cautarile: search_mechanics authenticated | search_users authenticated | guest_search_mechanics anon (asteptat true|true|true)", "v": "true|true|true" },
+    { "k": "cautarile au filtrul conturilor demo (asteptat true|true|true)", "v": "true|true|true" },
+    {
+      "k": "conturile review.*: numele afisate (sofer | mecanic)",
+      "prod": "Cont demo pentru recenzori (nu răspunde) | Cont demo pentru recenzori (nu răspunde)",
+      "ci": "-",
+      "why": "conturile review.* există doar pe producție"
+    },
+    {
+      "k": "mecanicul demo: specializare | zona (asteptat NULL|NULL)",
+      "prod": "NULL|NULL",
+      "ci": "-",
+      "why": "contul review.mechanic există doar pe producție"
+    },
+    {
+      "k": "istoric migrari (ultimele 6 versiuni; 20261214000100 dupa repair)",
+      "prod": "20261111000300,20261112000100,20261112000200,20261113000100,20261205000100,20261214000100",
+      "ci": "20261031000300",
+      "why": "istoricul migrărilor: pe producție îl scrie `supabase migration repair` după 04; în CI migrările se aplică cu psql, deci istoricul local are doar baseline-ul"
+    }
+  ]
+}

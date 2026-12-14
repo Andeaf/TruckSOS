@@ -59,3 +59,6 @@
 20261205000100_anon_hide_announcement_location.sql
 
 [pending]
+# izolarea conturilor demo pentru recenzori, decizia din 14 dec 2026 (pachetul review-isolation); se aplică la o oră
+# liniștită, înainte de ridicarea banului review.* și de trimiterea 1.1 la review
+20261214000100_review_accounts_isolation.sql

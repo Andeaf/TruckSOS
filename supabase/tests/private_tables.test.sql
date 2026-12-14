@@ -165,15 +165,16 @@ select is(
   (select string_agg(c.relname || '=' || (select coalesce(string_agg(priv, '/' order by priv), '-') from unnest(array['DELETE', 'INSERT', 'SELECT', 'UPDATE']) priv
                                             where has_table_privilege('anon', c.oid, priv)), ', ' order by c.relname)
      from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'app' and c.relkind = 'r'),
-  'announcements=SELECT, apple_tokens=-, channel_events=-, client_errors=-, consent_log=-, moderation_notices=-, profile_terms=-, profiles=SELECT, push_queue=-, push_tickets=-, rate_events=-, report_ip_events=-, storage_gc_queue=-',
+  'announcements=SELECT, apple_tokens=-, channel_events=-, client_errors=-, consent_log=-, moderation_notices=-, profile_terms=-, profiles=SELECT, push_queue=-, push_tickets=-, rate_events=-, report_ip_events=-, review_accounts=-, storage_gc_queue=-',
   '37. anon pe tabelele din app: doar SELECT pe cele două de sub view-uri (security_invoker), nimic altceva');
 select is(
   (select coalesce(string_agg(n.nspname || '.' || p.proname, ', ' order by 1), '')
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prokind = 'f' and pg_get_function_result(p.oid) <> 'trigger'
       and (has_function_privilege('anon', p.oid, 'EXECUTE') or has_function_privilege('authenticated', p.oid, 'EXECUTE'))
-      and p.proname not in ('uuid_or_null', 'storage_quota_ok', 'like_escape', 'search_norm', 'viewer_is_admin', 'profile_visible_to_anon')),
-  '', '38. Funcțiile din app executabile prin API = doar allowlist-ul (uuid_or_null, storage_quota_ok, like_escape, search_norm, viewer_is_admin, profile_visible_to_anon)');
+      and p.proname not in ('uuid_or_null', 'storage_quota_ok', 'like_escape', 'search_norm', 'viewer_is_admin', 'profile_visible_to_anon',
+                            'is_review_account', 'review_account_ids', 'viewer_sees_review_content')),  -- ultimele trei: 20261214000100 (politici / căutări)
+  '', '38. Funcțiile din app executabile prin API = doar allowlist-ul (uuid_or_null, storage_quota_ok, like_escape, search_norm, viewer_is_admin, profile_visible_to_anon, is_review_account, review_account_ids, viewer_sees_review_content)');
 select is(
   (select coalesce(string_agg(n.nspname || '.' || p.proname, ', ' order by 1), '')
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace

@@ -6,6 +6,8 @@
 //   01-fingerprint-before.sql       amprenta catalogului înainte
 //   02-rehearsal.sql                repetiția: BEGIN; migrările pachetului; diferența de amprentă; ROLLBACK
 //   02b-probe-as-client.sql         proba ca rolul clientului: BEGIN; migrările; apeluri ca `authenticated`; ROLLBACK (opțional)
+//                                   (cu 02b-probe-before.sql: rulat în aceeași tranzacție ÎNAINTEA migrărilor, de ex. timpii
+//                                   „înainte”; își lasă rezultatele într-un tabel temporar citit de 02b-probe.sql)
 //   03-fingerprint-after-rollback.sql   amprenta după repetiție (trebuie identică cu 01)
 //   04-apply.sql                    aplicarea: BEGIN; migrările; COMMIT
 //   05-post-apply-check.sql         verificările de după aplicare (doar SELECT)
@@ -98,8 +100,10 @@ export function buildPackage(pkg) {
   const base = `supabase/gate/apply/${pkg.id}`;
   const precheck = optional(`${base}/00-precheck.sql`);
   const probe = optional(`${base}/02b-probe.sql`);
+  const probeBefore = optional(`${base}/02b-probe-before.sql`);
+  if (probeBefore && !probe) throw new Error(`${pkg.id}: 02b-probe-before.sql fără 02b-probe.sql`);
   const checks = source(`${base}/05-checks.sql`);
-  for (const f of [...migrations, ...rollbacks, checks, ...(precheck ? [precheck] : []), ...(probe ? [probe] : [])]) assertTransactional(f.path, f.sql);
+  for (const f of [...migrations, ...rollbacks, checks, ...(precheck ? [precheck] : []), ...(probe ? [probe] : []), ...(probeBefore ? [probeBefore] : [])]) assertTransactional(f.path, f.sql);
 
   const header = (what, extra = []) =>
     `-- ${pkg.title} — ${what}.\n` +
@@ -122,8 +126,10 @@ export function buildPackage(pkg) {
   if (probe) {
     files.set(
       '02b-probe-as-client.sql',
-      header('PROBĂ CA ROLUL CLIENTULUI (BEGIN … ROLLBACK): migrările, apoi apeluri ca `authenticated`; nimic nu rămâne în bază', [probe]) +
-        'BEGIN;\n' + SET_LOCAL + applied + banner('proba') + probe.sql.trim() + '\nROLLBACK;\n',
+      header('PROBĂ CA ROLUL CLIENTULUI (BEGIN … ROLLBACK): migrările, apoi apeluri ca `authenticated`; nimic nu rămâne în bază', [...(probeBefore ? [probeBefore] : []), probe]) +
+        'BEGIN;\n' + SET_LOCAL +
+        (probeBefore ? banner('proba, partea dinaintea migrărilor') + probeBefore.sql.trim() + '\n' : '') +
+        applied + banner('proba') + probe.sql.trim() + '\nROLLBACK;\n',
     );
   }
   files.set('03-fingerprint-after-rollback.sql', header('amprenta catalogului DUPĂ repetiție (doar SELECT; trebuie identică cu 01)') + fingerprint + ';\n');
@@ -144,7 +150,7 @@ export function buildPackage(pkg) {
   }
   return {
     files,
-    sources: [...migrations, ...rollbacks, fingerprintSource, checks, ...(precheck ? [precheck] : []), ...(probe ? [probe] : [])].map((f) => ({ path: f.path, sha: short(f.sql) })),
+    sources: [...migrations, ...rollbacks, fingerprintSource, checks, ...(precheck ? [precheck] : []), ...(probe ? [probe] : []), ...(probeBefore ? [probeBefore] : [])].map((f) => ({ path: f.path, sha: short(f.sql) })),
   };
 }
 
