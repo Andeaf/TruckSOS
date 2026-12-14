@@ -44,6 +44,7 @@ DECLARE
   v_conv_m uuid;
   v_conv_a uuid;
   v_conv_x uuid;
+  v_app    uuid;
 BEGIN
   -- ── fixturi (ca postgres) ──
   INSERT INTO auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
@@ -223,7 +224,7 @@ BEGIN
   INSERT INTO probe_result VALUES (17, 'M in search_mechanics pentru D | admin; D in search_users pentru admin; M in guest_search_mechanics (anon) (asteptat true|true|true|false)',
     v || '|' || v2 || '|' || v3 || '|' || v4);
 
-  -- 18–19. favorite și sesizări pe conturi reale
+  -- 18. favorite pe conturi reale (refuzat); sesizări pe conținut real (permise: testul de raportare cerut de Apple)
   PERFORM pg_temp.rv_as(c_d, 'authenticated');
   BEGIN
     INSERT INTO public.favorite_mechanics (driver_id, mechanic_id) VALUES (c_d, c_x);
@@ -233,9 +234,9 @@ BEGIN
   END;
   BEGIN
     INSERT INTO public.reports (reporter_id, reported_user_id, reason) VALUES (c_d, c_x, 'spam');
-    v2 := 'GRESIT: permis';
-  EXCEPTION WHEN insufficient_privilege THEN v2 := 'OK: 42501';
-            WHEN OTHERS THEN v2 := 'GRESIT: ' || SQLSTATE || ' ' || SQLERRM;
+    INSERT INTO public.reports (reporter_id, announcement_id, reason) VALUES (c_d, c_anr, 'spam');
+    v2 := 'OK: permis|permis';
+  EXCEPTION WHEN OTHERS THEN v2 := 'GRESIT: ' || SQLSTATE || ' ' || SQLERRM;
   END;
   BEGIN
     INSERT INTO public.favorite_mechanics (driver_id, mechanic_id) VALUES (c_d, c_m);
@@ -243,8 +244,11 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN v3 := 'GRESIT: ' || SQLSTATE || ' ' || SQLERRM;
   END;
   PERFORM pg_temp.rv_reset();
-  INSERT INTO probe_result VALUES (18, 'D: favorit pe X real | sesizare pe X | favorit pe M demo (asteptat OK: 42501|OK: 42501|OK: permis)',
-    v || '|' || v2 || '|' || v3);
+  SELECT count(*) INTO n1 FROM public.reports WHERE reporter_id = c_d;
+  SELECT count(*) INTO n2 FROM app.push_queue q WHERE q.user_id NOT IN (c_d, c_m) AND q.data ->> 'type' = 'report'
+     AND q.data ->> 'id' IN (SELECT r.id::text FROM public.reports r WHERE r.reporter_id = c_d);
+  INSERT INTO probe_result VALUES (18, 'D: favorit pe X real | sesizare pe X real si pe anuntul real al lui R | favorit pe M demo | sesizari salvate | push de sesizare spre admini, pe TOATA baza (asteptat OK: 42501|OK: permis|permis|OK: permis|2|0)',
+    v || '|' || v2 || '|' || v3 || '|' || n1 || '|' || n2);
 
   -- 19. vizualizarea lui D pe anunțul real nu se înregistrează
   PERFORM pg_temp.rv_as(c_d, 'authenticated');
@@ -261,6 +265,43 @@ BEGIN
   SELECT count(*) INTO n2 FROM public.guest_profiles WHERE id = c_m;
   PERFORM pg_temp.rv_reset();
   INSERT INTO probe_result VALUES (20, 'profilul demo dupa id: X vede D si M in public.profiles | anon vede M in guest_profiles (asteptat 2|1)', n1 || '|' || n2);
+
+  -- 21–22. blocarea funcționează peste tot (Apple); respingerea automată a candidaturilor nu e refuzată de gardă
+  SELECT count(*) INTO n3 FROM app.push_queue q WHERE q.user_id IN (c_x, c_r);
+  PERFORM pg_temp.rv_as(c_x, 'authenticated');
+  BEGIN
+    PERFORM public.apply_to_announcement(c_ann, 'fixed', 100, 'RON', 'Probe X');
+    v := 'OK: permis';
+  EXCEPTION WHEN OTHERS THEN v := 'GRESIT: ' || SQLSTATE || ' ' || SQLERRM;
+  END;
+  PERFORM pg_temp.rv_reset();
+  SELECT a.id INTO v_app FROM public.applications a WHERE a.announcement_id = c_ann AND a.mechanic_id = c_m;
+  PERFORM pg_temp.rv_as(c_d, 'authenticated');
+  BEGIN
+    PERFORM public.block_user(c_x);
+    v2 := 'OK: permis';
+  EXCEPTION WHEN OTHERS THEN v2 := 'GRESIT: ' || SQLSTATE || ' ' || SQLERRM;
+  END;
+  BEGIN
+    PERFORM public.accept_application(v_app);
+    v3 := 'OK: permis';
+  EXCEPTION WHEN OTHERS THEN v3 := 'GRESIT: ' || SQLSTATE || ' ' || SQLERRM;
+  END;
+  PERFORM pg_temp.rv_reset();
+  PERFORM pg_temp.rv_as(c_m, 'authenticated');
+  BEGIN
+    PERFORM public.block_user(c_r);
+    v4 := 'OK: permis';
+  EXCEPTION WHEN OTHERS THEN v4 := 'GRESIT: ' || SQLSTATE || ' ' || SQLERRM;
+  END;
+  PERFORM pg_temp.rv_reset();
+  INSERT INTO probe_result VALUES (21, 'X (real) candideaza dupa id la anuntul lui D | D blocheaza X | D accepta apoi candidatura lui M | M blocheaza R real (asteptat OK: permis|OK: permis|OK: permis|OK: permis)',
+    v || '|' || v2 || '|' || v3 || '|' || v4);
+  SELECT COALESCE(string_agg(a.status, ','), '-') INTO v FROM public.applications a WHERE a.announcement_id = c_ann AND a.mechanic_id = c_x;
+  SELECT count(*) INTO n1 FROM public.blocked_users b WHERE (b.blocker_id, b.blocked_id) IN ((c_d, c_x), (c_m, c_r));
+  SELECT count(*) - n3 INTO n2 FROM app.push_queue q WHERE q.user_id IN (c_x, c_r);
+  INSERT INTO probe_result VALUES (22, 'dupa blocare: candidatura lui X | randuri blocked_users D->X si M->R | push nou spre X si R din pasii 21 (asteptat rejected|2|0)',
+    v || '|' || n1 || '|' || n2);
 EXCEPTION WHEN OTHERS THEN
   BEGIN EXECUTE 'RESET ROLE'; EXCEPTION WHEN OTHERS THEN NULL; END;
   INSERT INTO probe_result VALUES (99, 'EROARE in proba', SQLSTATE || ' ' || SQLERRM);

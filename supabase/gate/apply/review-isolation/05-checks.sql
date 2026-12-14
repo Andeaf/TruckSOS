@@ -5,7 +5,7 @@ SELECT 'conturile demo = review.driver si review.mechanic, dupa id (pe productie
        ((SELECT array_agg(user_id ORDER BY user_id) FROM app.review_accounts)
         = ARRAY['36ce6369-0d85-45de-9dff-59951e3787e2', '9406f673-d96d-41cc-b398-a0d051f26d8b']::uuid[])::text
 UNION ALL
-SELECT 'politici RESTRICTIVE review_isolation | triggere zz_review_isolation (asteptat 5|10)',
+SELECT 'politici RESTRICTIVE review_isolation | triggere zz_review_isolation (asteptat 5|9)',
        (SELECT count(*) FROM pg_policies WHERE policyname LIKE '%review_isolation%' AND permissive = 'RESTRICTIVE')::text || '|'
        || (SELECT count(*) FROM pg_trigger WHERE tgname = 'zz_review_isolation' AND NOT tgisinternal)::text
 UNION ALL

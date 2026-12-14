@@ -1,13 +1,13 @@
 -- pgTAP: migrarea 20261214000100_review_accounts_isolation — conturile demo pentru recenzori nu ajung la utilizatori
--- reali: canalul închis, conversații / mesaje / candidaturi / favorite / sesizări doar spre alte conturi demo (și
--- admini pentru suport), conținutul lor invizibil pentru reali și oaspeți, niciun push spre reali, căutările fără ele.
+-- reali: canalul închis, conversații / mesaje / candidaturi / favorite doar spre alte conturi demo (și
+-- admini pentru suport); sesizările și blocarea merg peste tot (testul Apple), conținutul lor invizibil pentru reali și oaspeți, niciun push spre reali, căutările fără ele.
 -- Utilizatorii reali nu primesc nicio eroare nouă (regresii: canal, push la anunț real).
 -- Conturi sintetice (id-urile 79… nu se ciocnesc cu poarta, bench-ul sau celelalte pgTAP-uri): D = șofer demo,
 -- M = mecanic demo, X = mecanic real, R = șofer real, A = admin. Toți la (0.1, -25.0), ca feed-ul pe rază să conțină
 -- doar anunțurile testului.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(57);
 
 create function pg_temp.as_user(p_uid uuid, p_role text) returns void language plpgsql as $$
 begin
@@ -182,14 +182,19 @@ select pg_temp.as_anon();
 select is((select count(*)::int from public.guest_search_mechanics('RI Mecanic') where id = '79000000-0000-4000-8000-0000000000c1'),
           0, '32. guest_search_mechanics (oaspeți): fără mecanicul demo');
 
--- ── 33–36. Favorite, sesizări, vizualizări, profil după id ──────────────────────────────────────────
+-- ── 33–36. Favorite, sesizări (permise), vizualizări, profil după id ──────────────────────────────────────────
 select pg_temp.as_user('79000000-0000-4000-8000-0000000000d1', 'authenticated');
 select throws_ok($$insert into public.favorite_mechanics (driver_id, mechanic_id) values ('79000000-0000-4000-8000-0000000000d1', '79000000-0000-4000-8000-0000000000c2')$$,
           '42501', 'not_allowed', '33. contul demo nu poate pune la favorite un mecanic real');
-select throws_ok($$insert into public.reports (reporter_id, reported_user_id, reason) values ('79000000-0000-4000-8000-0000000000d1', '79000000-0000-4000-8000-0000000000c2', 'spam')$$,
-          '42501', 'not_allowed', '34. contul demo nu poate face o sesizare despre un utilizator real');
+select lives_ok($$insert into public.reports (reporter_id, reported_user_id, reason) values ('79000000-0000-4000-8000-0000000000d1', '79000000-0000-4000-8000-0000000000c2', 'spam')$$,
+          '34. contul demo poate face o sesizare despre un utilizator real (testul de raportare cerut de Apple)');
+select lives_ok($$insert into public.reports (reporter_id, announcement_id, reason) values ('79000000-0000-4000-8000-0000000000d1', '79111111-0000-4000-8000-0000000000a2', 'spam')$$,
+          '34b. … și despre anunțul unui utilizator real');
 select public.record_announcement_view('79111111-0000-4000-8000-0000000000a2');
 select pg_temp.as_postgres();
+select is((select count(*)::int from app.push_queue q where q.data ->> 'type' = 'report'
+             and q.data ->> 'id' in (select r.id::text from public.reports r where r.reporter_id = '79000000-0000-4000-8000-0000000000d1')),
+          0, '34c. sesizările contului demo ajung doar în panoul adminilor, fără push');
 select is((select count(*)::int from public.announcement_views where viewer_id = '79000000-0000-4000-8000-0000000000d1'),
           0, '35. vizualizarea contului demo pe un anunț real nu se înregistrează');
 select pg_temp.as_user('79000000-0000-4000-8000-0000000000c2', 'authenticated');
@@ -201,7 +206,7 @@ select pg_temp.as_postgres();
 select is((select count(*)::int from pg_policies where policyname like '%review_isolation%' and permissive = 'RESTRICTIVE'),
           5, '37. cinci politici RESTRICTIVE noi');
 select is((select count(*)::int from pg_trigger where tgname = 'zz_review_isolation' and not tgisinternal),
-          10, '38. zece triggere zz_review_isolation');
+          9, '38. nouă triggere zz_review_isolation (fără gardă pe sesizări)');
 select is(has_table_privilege('anon', 'app.review_accounts', 'SELECT')::text || '|' || has_table_privilege('authenticated', 'app.review_accounts', 'SELECT')::text,
           'false|false', '39. clientul nu citește lista conturilor demo');
 select is(has_function_privilege('anon', 'app.review_account_ids()', 'EXECUTE')::text || '|'
@@ -233,6 +238,35 @@ select lives_ok($$select public.delete_message('messages', '79666666-0000-4000-8
           '44. contul demo își poate șterge mesajul din conversația mixtă');
 select lives_ok($$delete from public.announcements where id = '79111111-0000-4000-8000-0000000000d1'$$,
           '45. contul demo își poate șterge anunțul atașat în mesaje din conversația mixtă (SET NULL + tombstone trec)');
+
+-- ── 46–53. Blocarea merge peste tot; respingerea automată a candidaturilor nu e refuzată ─────────────────
+select pg_temp.as_user('79000000-0000-4000-8000-0000000000d1', 'authenticated');
+select lives_ok($$insert into public.announcements (id, driver_id, description, location, status, latitude, longitude)
+                  values ('79111111-0000-4000-8000-0000000000d2', '79000000-0000-4000-8000-0000000000d1', 'RI demo 2', 'RI', 'open', 0.1, -25.0)$$,
+          '46. șoferul demo publică al doilea anunț');
+select pg_temp.as_user('79000000-0000-4000-8000-0000000000c1', 'authenticated');
+select lives_ok($$select public.apply_to_announcement('79111111-0000-4000-8000-0000000000d2', 'fixed', 100, 'RON', 'RI')$$,
+          '47. mecanicul demo candidează');
+select pg_temp.as_user('79000000-0000-4000-8000-0000000000c2', 'authenticated');
+select lives_ok($$select public.apply_to_announcement('79111111-0000-4000-8000-0000000000d2', 'fixed', 90, 'RON', 'RI real')$$,
+          '48. mecanicul real candidează după id');
+select pg_temp.as_user('79000000-0000-4000-8000-0000000000d1', 'authenticated');
+select lives_ok($$select public.block_user('79000000-0000-4000-8000-0000000000c2')$$,
+          '49. contul demo blochează un utilizator real (candidatura lui în așteptare se respinge)');
+select lives_ok($$select public.accept_application(a.id) from public.applications a
+                   where a.announcement_id = '79111111-0000-4000-8000-0000000000d2' and a.mechanic_id = '79000000-0000-4000-8000-0000000000c1'$$,
+          '50. șoferul demo acceptă mecanicul demo (celelalte candidaturi se resping)');
+select pg_temp.as_user('79000000-0000-4000-8000-0000000000c1', 'authenticated');
+select lives_ok($$select public.block_user('79000000-0000-4000-8000-0000000000a2')$$,
+          '51. mecanicul demo blochează un șofer real');
+select pg_temp.as_postgres();
+select is((select string_agg(status, ',') from public.applications
+            where announcement_id = '79111111-0000-4000-8000-0000000000d2' and mechanic_id = '79000000-0000-4000-8000-0000000000c2'),
+          'rejected', '52. candidatura mecanicului real a fost respinsă');
+select is((select count(*)::int from public.blocked_users
+            where (blocker_id, blocked_id) in (('79000000-0000-4000-8000-0000000000d1'::uuid, '79000000-0000-4000-8000-0000000000c2'::uuid),
+                                               ('79000000-0000-4000-8000-0000000000c1'::uuid, '79000000-0000-4000-8000-0000000000a2'::uuid))),
+          2, '53. ambele blocări sunt salvate');
 
 select * from finish();
 rollback;

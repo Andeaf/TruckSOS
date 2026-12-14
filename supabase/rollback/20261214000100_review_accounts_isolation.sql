@@ -33,7 +33,6 @@ DROP TRIGGER zz_review_isolation ON public.applications;
 DROP TRIGGER zz_review_isolation ON app.announcements;
 DROP TRIGGER zz_review_isolation ON public.ratings;
 DROP TRIGGER zz_review_isolation ON public.favorite_mechanics;
-DROP TRIGGER zz_review_isolation ON public.reports;
 DROP TRIGGER zz_review_isolation ON public.channel_messages;
 DROP TRIGGER zz_review_isolation ON app.push_queue;
 DROP TRIGGER zz_review_isolation ON public.announcement_views;

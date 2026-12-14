@@ -15,8 +15,13 @@
 --   3. Canalul comunității: politică RESTRICTIVE pe INSERT în channel_messages: un cont demo nu poate scrie; garda de
 --      la punctul 4 îl oprește și să-și editeze mesajele vechi din canal (ștergerea rămâne permisă).
 --   4. Gărzi la scriere (trigger `zz_review_isolation`, doar când APELANTUL e cont demo): conversații și mesaje doar
---      cu alt cont demo sau cu un admin; candidaturi, acceptări, evaluări, favorite, sesizări doar pe conținutul /
---      contul altui cont demo. Prind și RPC-urile SECURITY DEFINER (start_*_conversation, accept_*, apply_to_*).
+--      cu alt cont demo sau cu un admin; candidaturi, acceptări, evaluări, favorite doar pe conținutul / contul
+--      altui cont demo. Prind și RPC-urile SECURITY DEFINER (start_*_conversation, accept_*, apply_to_*).
+--      Sesizările (reports) și blocarea (blocked_users) NU au gardă: un cont demo raportează și blochează orice
+--      conținut sau utilizator, real sau demo (testul de raportare și blocare cerut de Apple). Sesizarea ajunge doar
+--      în panoul adminilor (push-ul către admini e oprit de punctul 5); respingerea unei candidaturi trece mereu
+--      (block_user, accept_application, reject_application și resolve_open_announcement resping candidaturile
+--      celorlalți, inclusiv ale unui mecanic real care a candidat după id la un anunț demo).
 --   5. Push: trigger pe app.push_queue: dacă apelantul e cont demo, rândul pentru un destinatar care nu e cont demo
 --      nu intră în coadă (fără eroare). Excepție: push de mesaj către un admin (suport). Cron-urile (digest, expirare)
 --      rulează fără auth.uid() și nu sunt atinse.
@@ -141,8 +146,7 @@ CREATE POLICY channel_messages_insert_review_isolation ON public.channel_message
   WITH CHECK (NOT (SELECT app.is_review_account(auth.uid())));
 
 -- ── 4. Gărzi la scriere (doar când apelantul e cont demo) ───────────────────────────────────────────
--- Numele `zz_…`: triggerele BEFORE rulează în ordinea alfabetică, deci garda vine după ban_guard_ins, aaa_rate_limit
--- și reports_snapshot (care completează reported_user_id din țintă).
+-- Numele `zz_…`: triggerele BEFORE rulează în ordinea alfabetică, deci garda vine după ban_guard_ins și aaa_rate_limit.
 CREATE FUNCTION app.review_isolation_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -173,6 +177,10 @@ BEGIN
       SELECT ARRAY[c.driver_id, c.mechanic_id] INTO v_parties FROM public.conversations c WHERE c.id = NEW.conversation_id;
       v_allow_admin := true;
     WHEN 'public.applications' THEN
+      -- Respingerea trece mereu (blocare, acceptarea altei candidaturi, respingere, rezolvarea anunțului).
+      IF TG_OP = 'UPDATE' AND NEW.status = 'rejected' THEN
+        RETURN NEW;
+      END IF;
       SELECT ARRAY[a.driver_id, NEW.mechanic_id] INTO v_parties FROM app.announcements a WHERE a.id = NEW.announcement_id;
     WHEN 'app.announcements' THEN
       v_parties := ARRAY[NEW.driver_id, NEW.mechanic_id];
@@ -180,8 +188,6 @@ BEGIN
       v_parties := ARRAY[NEW.driver_id, NEW.mechanic_id];
     WHEN 'public.favorite_mechanics' THEN
       v_parties := ARRAY[NEW.driver_id, NEW.mechanic_id];
-    WHEN 'public.reports' THEN
-      v_parties := ARRAY[NEW.reported_user_id];
     WHEN 'public.channel_messages' THEN
       -- Doar UPDATE (INSERT-ul e oprit de politica RESTRICTIVE): contul demo nu-și mai poate edita mesajele vechi din
       -- canal (edit_message e SECURITY DEFINER); ștergerea și tombstone-urile trec.
@@ -214,8 +220,6 @@ CREATE TRIGGER zz_review_isolation BEFORE INSERT OR UPDATE ON app.announcements
 CREATE TRIGGER zz_review_isolation BEFORE INSERT OR UPDATE ON public.ratings
   FOR EACH ROW EXECUTE FUNCTION app.review_isolation_guard();
 CREATE TRIGGER zz_review_isolation BEFORE INSERT ON public.favorite_mechanics
-  FOR EACH ROW EXECUTE FUNCTION app.review_isolation_guard();
-CREATE TRIGGER zz_review_isolation BEFORE INSERT ON public.reports
   FOR EACH ROW EXECUTE FUNCTION app.review_isolation_guard();
 CREATE TRIGGER zz_review_isolation BEFORE UPDATE ON public.channel_messages
   FOR EACH ROW EXECUTE FUNCTION app.review_isolation_guard();
@@ -366,8 +370,8 @@ BEGIN
     RAISE EXCEPTION 'review_isolation: aștept 5 politici RESTRICTIVE, am %', v_n;
   END IF;
   SELECT count(*) INTO v_n FROM pg_trigger WHERE tgname = 'zz_review_isolation' AND NOT tgisinternal;
-  IF v_n <> 10 THEN
-    RAISE EXCEPTION 'review_isolation: aștept 10 triggere zz_review_isolation, am %', v_n;
+  IF v_n <> 9 THEN
+    RAISE EXCEPTION 'review_isolation: aștept 9 triggere zz_review_isolation, am %', v_n;
   END IF;
   IF has_table_privilege('anon', 'app.review_accounts', 'SELECT') OR has_table_privilege('authenticated', 'app.review_accounts', 'SELECT') THEN
     RAISE EXCEPTION 'review_isolation: clientul nu trebuie să citească app.review_accounts';
