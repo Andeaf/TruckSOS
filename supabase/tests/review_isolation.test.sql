@@ -7,7 +7,7 @@
 -- doar anunțurile testului.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(47);
 
 create function pg_temp.as_user(p_uid uuid, p_role text) returns void language plpgsql as $$
 begin
@@ -117,10 +117,12 @@ select is((select count(*)::int from app.push_queue q join public.conversations 
             where c.driver_id = '79000000-0000-4000-8000-0000000000d1' and q.user_id in ('79000000-0000-4000-8000-0000000000c1', '79000000-0000-4000-8000-0000000000e1')),
           2, '17. push-urile de mesaj ajung la M și la admin');
 select pg_temp.as_user('79000000-0000-4000-8000-0000000000c2', 'authenticated');
-select lives_ok($$with c as (select public.start_direct_conversation('79000000-0000-4000-8000-0000000000d1') as id)
-                  insert into public.messages (conversation_id, sender_id, content)
-                  select c.id, '79000000-0000-4000-8000-0000000000c2', 'RI de la X' from c$$,
-          '18. un utilizator real poate scrie unui cont demo (gărzile sunt doar pe apelantul demo)');
+select lives_ok($$select public.start_direct_conversation('79000000-0000-4000-8000-0000000000d1')$$,
+          '18. un utilizator real poate porni o conversație cu un cont demo (gărzile sunt doar pe apelantul demo)');
+select lives_ok($$insert into public.messages (conversation_id, sender_id, content)
+                  select c.id, '79000000-0000-4000-8000-0000000000c2', 'RI de la X' from public.conversations c
+                   where c.driver_id = '79000000-0000-4000-8000-0000000000c2' and c.mechanic_id = '79000000-0000-4000-8000-0000000000d1'$$,
+          '18b. … și îi poate scrie');
 select pg_temp.as_user('79000000-0000-4000-8000-0000000000d1', 'authenticated');
 select throws_ok($$insert into public.messages (conversation_id, sender_id, content)
                    select c.id, '79000000-0000-4000-8000-0000000000d1', 'RI raspuns' from public.conversations c
@@ -141,8 +143,13 @@ select throws_ok($$select public.apply_to_announcement('79111111-0000-4000-8000-
           '42501', 'not_allowed', '22. mecanicul demo nu poate candida la anunțul unui utilizator real');
 select lives_ok($$select public.apply_to_announcement('79111111-0000-4000-8000-0000000000d1', 'fixed', 100, 'RON', 'RI')$$,
           '23. mecanicul demo poate candida la anunțul șoferului demo');
-select throws_ok($$select public.accept_announcement('79111111-0000-4000-8000-0000000000a2')$$,
-          '42501', 'not_allowed', '24. mecanicul demo nu poate accepta direct anunțul unui utilizator real');
+select pg_temp.as_user('79000000-0000-4000-8000-0000000000c2', 'authenticated');
+select lives_ok($$select public.apply_to_announcement('79111111-0000-4000-8000-0000000000d1', 'fixed', 90, 'RON', 'RI real')$$,
+          '24. un mecanic real poate candida (după id) la anunțul demo: apelantul nu e demo');
+select pg_temp.as_user('79000000-0000-4000-8000-0000000000d1', 'authenticated');
+select throws_ok($$select public.accept_application(a.id) from public.applications a
+                    where a.announcement_id = '79111111-0000-4000-8000-0000000000d1' and a.mechanic_id = '79000000-0000-4000-8000-0000000000c2'$$,
+          '42501', 'not_allowed', '24b. … dar șoferul demo nu-l poate accepta (acceptarea l-ar pune în legătură cu un real)');
 
 -- ── 25–28. Market ────────────────────────────────────────────────────────────────────────────────────
 select pg_temp.as_user('79000000-0000-4000-8000-0000000000d1', 'authenticated');
