@@ -7,7 +7,7 @@
 -- doar anunțurile testului.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(45);
 
 create function pg_temp.as_user(p_uid uuid, p_role text) returns void language plpgsql as $$
 begin
@@ -194,13 +194,38 @@ select pg_temp.as_postgres();
 select is((select count(*)::int from pg_policies where policyname like '%review_isolation%' and permissive = 'RESTRICTIVE'),
           5, '37. cinci politici RESTRICTIVE noi');
 select is((select count(*)::int from pg_trigger where tgname = 'zz_review_isolation' and not tgisinternal),
-          9, '38. nouă triggere zz_review_isolation');
+          10, '38. zece triggere zz_review_isolation');
 select is(has_table_privilege('anon', 'app.review_accounts', 'SELECT')::text || '|' || has_table_privilege('authenticated', 'app.review_accounts', 'SELECT')::text,
           'false|false', '39. clientul nu citește lista conturilor demo');
 select is(has_function_privilege('anon', 'app.review_account_ids()', 'EXECUTE')::text || '|'
           || has_function_privilege('anon', 'app.viewer_sees_review_content()', 'EXECUTE')::text || '|'
           || has_function_privilege('anon', 'app.is_review_account(uuid)', 'EXECUTE')::text,
           'true|false|false', '40. anon execută doar review_account_ids()');
+
+-- ── 41–45. Date vechi mixte: contul demo nu mai editează, dar poate șterge (ștergerea contului, anunțurile) ─────
+-- Mesaje „vechi” ale lui D, puse ca postgres: în conversația pornită de X (18) și în canal.
+insert into public.messages (id, conversation_id, sender_id, content, announcement_id)
+select v.id, c.id, '79000000-0000-4000-8000-0000000000d1', v.content, '79111111-0000-4000-8000-0000000000d1'
+  from public.conversations c,
+       (values ('79666666-0000-4000-8000-000000000001'::uuid, 'RI vechi text'), ('79666666-0000-4000-8000-000000000002'::uuid, '')) v(id, content)
+ where c.driver_id = '79000000-0000-4000-8000-0000000000c2' and c.mechanic_id = '79000000-0000-4000-8000-0000000000d1';
+insert into public.messages (id, conversation_id, sender_id, content)
+select '79666666-0000-4000-8000-000000000003', c.id, '79000000-0000-4000-8000-0000000000d1', 'RI de editat'
+  from public.conversations c
+ where c.driver_id = '79000000-0000-4000-8000-0000000000c2' and c.mechanic_id = '79000000-0000-4000-8000-0000000000d1';
+insert into public.channel_messages (id, channel_id, sender_id, content) values
+  ('79777777-0000-4000-8000-000000000001', '79444444-0000-4000-8000-000000000001', '79000000-0000-4000-8000-0000000000d1', 'RI vechi in canal');
+select pg_temp.as_user('79000000-0000-4000-8000-0000000000d1', 'authenticated');
+select throws_ok($$select public.edit_message('messages', '79666666-0000-4000-8000-000000000003', 'RI editat')$$,
+          '42501', 'not_allowed', '41. contul demo nu-și poate edita un mesaj vechi trimis unui utilizator real');
+select throws_ok($$select public.edit_message('channel_messages', '79777777-0000-4000-8000-000000000001', 'RI editat')$$,
+          '42501', 'not_allowed', '42. contul demo nu-și poate edita un mesaj vechi din canal');
+select lives_ok($$select public.delete_message('channel_messages', '79777777-0000-4000-8000-000000000001')$$,
+          '43. … dar și-l poate șterge');
+select lives_ok($$select public.delete_message('messages', '79666666-0000-4000-8000-000000000003')$$,
+          '44. contul demo își poate șterge mesajul din conversația mixtă');
+select lives_ok($$delete from public.announcements where id = '79111111-0000-4000-8000-0000000000d1'$$,
+          '45. contul demo își poate șterge anunțul atașat în mesaje din conversația mixtă (SET NULL + tombstone trec)');
 
 select * from finish();
 rollback;

@@ -12,7 +12,8 @@
 --   2. Vizibilitate: politici RESTRICTIVE pe SELECT în app.announcements și public.market_listings: conținutul unui
 --      cont demo e vizibil doar conturilor demo și adminilor. View-urile publice (announcements, guest_*) și funcțiile
 --      de feed / Market / oaspeți sunt security_invoker, deci îl moștenesc; la fel pozele și Realtime.
---   3. Canalul comunității: politică RESTRICTIVE pe INSERT în channel_messages: un cont demo nu poate scrie.
+--   3. Canalul comunității: politică RESTRICTIVE pe INSERT în channel_messages: un cont demo nu poate scrie; garda de
+--      la punctul 4 îl oprește și să-și editeze mesajele vechi din canal (ștergerea rămâne permisă).
 --   4. Gărzi la scriere (trigger `zz_review_isolation`, doar când APELANTUL e cont demo): conversații și mesaje doar
 --      cu alt cont demo sau cu un admin; candidaturi, acceptări, evaluări, favorite, sesizări doar pe conținutul /
 --      contul altui cont demo. Prind și RPC-urile SECURITY DEFINER (start_*_conversation, accept_*, apply_to_*).
@@ -89,8 +90,9 @@ REVOKE ALL ON FUNCTION app.is_review_account(uuid) FROM PUBLIC, anon, authentica
 GRANT EXECUTE ON FUNCTION app.is_review_account(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION app.is_review_account(uuid) TO service_role;
 
--- Pentru politici și funcțiile de căutare: chemată ca `(SELECT app.review_account_ids())`, Postgres o evaluează o
--- singură dată pe interogare (InitPlan), nu pe fiecare rând.
+-- Pentru politici și funcțiile de căutare: chemată ca `x <> ALL ((SELECT app.review_account_ids())::uuid[])`,
+-- Postgres o evaluează o singură dată pe interogare (InitPlan), nu pe fiecare rând. Cast-ul e obligatoriu: fără el
+-- `ALL ((SELECT …))` e citit ca subinterogare și compară uuid cu uuid[] (CI 49292362282).
 CREATE FUNCTION app.review_account_ids()
  RETURNS uuid[]
  LANGUAGE sql
@@ -122,16 +124,16 @@ GRANT EXECUTE ON FUNCTION app.viewer_sees_review_content() TO service_role;
 -- ── 2. Vizibilitate: anunțurile de depanare și cele din Market ale conturilor demo ──────────────────
 CREATE POLICY announcements_select_review_isolation ON app.announcements
   AS RESTRICTIVE FOR SELECT TO authenticated
-  USING ((SELECT app.viewer_sees_review_content()) OR driver_id <> ALL ((SELECT app.review_account_ids())));
+  USING ((SELECT app.viewer_sees_review_content()) OR driver_id <> ALL ((SELECT app.review_account_ids())::uuid[]));
 CREATE POLICY announcements_select_review_isolation_anon ON app.announcements
   AS RESTRICTIVE FOR SELECT TO anon
-  USING (driver_id <> ALL ((SELECT app.review_account_ids())));
+  USING (driver_id <> ALL ((SELECT app.review_account_ids())::uuid[]));
 CREATE POLICY market_select_review_isolation ON public.market_listings
   AS RESTRICTIVE FOR SELECT TO authenticated
-  USING ((SELECT app.viewer_sees_review_content()) OR seller_id <> ALL ((SELECT app.review_account_ids())));
+  USING ((SELECT app.viewer_sees_review_content()) OR seller_id <> ALL ((SELECT app.review_account_ids())::uuid[]));
 CREATE POLICY market_select_review_isolation_anon ON public.market_listings
   AS RESTRICTIVE FOR SELECT TO anon
-  USING (seller_id <> ALL ((SELECT app.review_account_ids())));
+  USING (seller_id <> ALL ((SELECT app.review_account_ids())::uuid[]));
 
 -- ── 3. Canalul comunității: un cont demo nu scrie ───────────────────────────────────────────────────
 CREATE POLICY channel_messages_insert_review_isolation ON public.channel_messages
@@ -161,8 +163,11 @@ BEGIN
       v_parties := ARRAY[NEW.driver_id, NEW.mechanic_id];
       v_allow_admin := true;                                   -- suportul
     WHEN 'public.messages' THEN
-      -- La UPDATE doar mesajele proprii (editare / ștergere); tombstone-urile pe mesajele altora nu țin de garda asta.
-      IF TG_OP = 'UPDATE' AND OLD.sender_id IS DISTINCT FROM v_actor THEN
+      -- La UPDATE se refuză DOAR editarea conținutului unui mesaj propriu (edit_message). Trec: ștergerea (delete_message,
+      -- tombstone-urile, _purge_user_data la ștergerea contului), SET NULL pe announcement_id / listing_id când contul
+      -- demo își șterge un anunț, și orice UPDATE pe mesajele altora.
+      IF TG_OP = 'UPDATE' AND (OLD.sender_id IS DISTINCT FROM v_actor OR NEW.deleted_at IS NOT NULL
+                               OR NEW.content IS NOT DISTINCT FROM OLD.content) THEN
         RETURN NEW;
       END IF;
       SELECT ARRAY[c.driver_id, c.mechanic_id] INTO v_parties FROM public.conversations c WHERE c.id = NEW.conversation_id;
@@ -177,6 +182,13 @@ BEGIN
       v_parties := ARRAY[NEW.driver_id, NEW.mechanic_id];
     WHEN 'public.reports' THEN
       v_parties := ARRAY[NEW.reported_user_id];
+    WHEN 'public.channel_messages' THEN
+      -- Doar UPDATE (INSERT-ul e oprit de politica RESTRICTIVE): contul demo nu-și mai poate edita mesajele vechi din
+      -- canal (edit_message e SECURITY DEFINER); ștergerea și tombstone-urile trec.
+      IF OLD.sender_id IS DISTINCT FROM v_actor OR NEW.deleted_at IS NOT NULL OR NEW.content IS NOT DISTINCT FROM OLD.content THEN
+        RETURN NEW;
+      END IF;
+      RAISE EXCEPTION 'not_allowed' USING ERRCODE = '42501', DETAIL = 'review_account_isolated';
     ELSE
       RAISE EXCEPTION 'review_isolation_guard: tabel neașteptat %.%', TG_TABLE_SCHEMA, TG_TABLE_NAME;
   END CASE;
@@ -204,6 +216,8 @@ CREATE TRIGGER zz_review_isolation BEFORE INSERT OR UPDATE ON public.ratings
 CREATE TRIGGER zz_review_isolation BEFORE INSERT ON public.favorite_mechanics
   FOR EACH ROW EXECUTE FUNCTION app.review_isolation_guard();
 CREATE TRIGGER zz_review_isolation BEFORE INSERT ON public.reports
+  FOR EACH ROW EXECUTE FUNCTION app.review_isolation_guard();
+CREATE TRIGGER zz_review_isolation BEFORE UPDATE ON public.channel_messages
   FOR EACH ROW EXECUTE FUNCTION app.review_isolation_guard();
 
 -- ── 5. Push: un singur punct de control ─────────────────────────────────────────────────────────────
@@ -273,7 +287,7 @@ AS $function$
   WHERE p.role = 'mechanic'
     AND p.deleted_at IS NULL
     AND NOT is_block_between(p.id, auth.uid())
-    AND ((SELECT app.viewer_sees_review_content()) OR p.id <> ALL ((SELECT app.review_account_ids())))
+    AND ((SELECT app.viewer_sees_review_content()) OR p.id <> ALL ((SELECT app.review_account_ids())::uuid[]))
     AND app.search_norm(p.full_name) LIKE '%' || app.like_escape(app.search_norm(p_query)) || '%' ESCAPE '\'
   ORDER BY p.full_name
   LIMIT 30;
@@ -296,7 +310,7 @@ AS $function$
     AND p.deleted_at IS NULL
     AND p.id <> auth.uid()
     AND NOT is_block_between(p.id, auth.uid())
-    AND ((SELECT app.viewer_sees_review_content()) OR p.id <> ALL ((SELECT app.review_account_ids())))
+    AND ((SELECT app.viewer_sees_review_content()) OR p.id <> ALL ((SELECT app.review_account_ids())::uuid[]))
     AND app.search_norm(p.full_name) LIKE '%' || app.like_escape(app.search_norm(p_query)) || '%' ESCAPE '\'
   ORDER BY p.full_name
   LIMIT 30;
@@ -316,7 +330,7 @@ AS $function$
   SELECT g.*
     FROM guest_profiles g
    WHERE g.role = 'mechanic'
-     AND g.id <> ALL ((SELECT app.review_account_ids()))
+     AND g.id <> ALL ((SELECT app.review_account_ids())::uuid[])
      AND app.search_norm(g.full_name) LIKE '%' || app.like_escape(app.search_norm(p_query)) || '%' ESCAPE '\'
    ORDER BY g.full_name
    LIMIT 30;
@@ -352,8 +366,8 @@ BEGIN
     RAISE EXCEPTION 'review_isolation: aștept 5 politici RESTRICTIVE, am %', v_n;
   END IF;
   SELECT count(*) INTO v_n FROM pg_trigger WHERE tgname = 'zz_review_isolation' AND NOT tgisinternal;
-  IF v_n <> 9 THEN
-    RAISE EXCEPTION 'review_isolation: aștept 9 triggere zz_review_isolation, am %', v_n;
+  IF v_n <> 10 THEN
+    RAISE EXCEPTION 'review_isolation: aștept 10 triggere zz_review_isolation, am %', v_n;
   END IF;
   IF has_table_privilege('anon', 'app.review_accounts', 'SELECT') OR has_table_privilege('authenticated', 'app.review_accounts', 'SELECT') THEN
     RAISE EXCEPTION 'review_isolation: clientul nu trebuie să citească app.review_accounts';

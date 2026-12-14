@@ -23,6 +23,32 @@ SELECT 'conturile review.*: numele afisate de azi (sofer | mecanic)',
        COALESCE((SELECT string_agg(p.full_name, ' | ' ORDER BY p.role) FROM app.profiles p
                   WHERE p.id IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2')), '-')
 UNION ALL
+SELECT 'mecanicul review.*: specializare | zona de azi (rollback-ul pune la loc exact aceste valori)',
+       COALESCE((SELECT coalesce(p.specialization, 'NULL') || '|' || coalesce(p.activity_zone, 'NULL') FROM app.profiles p
+                  WHERE p.id = '36ce6369-0d85-45de-9dff-59951e3787e2'), '-')
+UNION ALL
+SELECT 'date mixte vechi: anunturi demo cu mecanic real | candidaturi reale la anunturi demo | candidaturi demo la anunturi reale (informativ)',
+       (SELECT count(*) FROM app.announcements a
+         WHERE a.driver_id IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2')
+           AND a.mechanic_id IS NOT NULL AND a.mechanic_id NOT IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2'))::text || '|'
+       || (SELECT count(*) FROM public.applications x JOIN app.announcements a ON a.id = x.announcement_id
+            WHERE a.driver_id IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2')
+              AND x.mechanic_id NOT IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2'))::text || '|'
+       || (SELECT count(*) FROM public.applications x JOIN app.announcements a ON a.id = x.announcement_id
+            WHERE x.mechanic_id IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2')
+              AND a.driver_id NOT IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2'))::text
+UNION ALL
+SELECT 'date mixte vechi: conversatii demo-real | mesaje demo in ele | mesaje demo in canal (informativ)',
+       (SELECT count(*) FROM public.conversations c
+         WHERE (c.driver_id IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2'))
+            <> (c.mechanic_id IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2')))::text || '|'
+       || (SELECT count(*) FROM public.messages m JOIN public.conversations c ON c.id = m.conversation_id
+            WHERE m.sender_id IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2')
+              AND (c.driver_id IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2'))
+                  <> (c.mechanic_id IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2')))::text || '|'
+       || (SELECT count(*) FROM public.channel_messages m
+            WHERE m.sender_id IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2'))::text
+UNION ALL
 SELECT 'conturile review.*: banate pana la (informativ; banul se ridica DOAR dupa aplicare)',
        COALESCE((SELECT string_agg(coalesce(p.banned_until::text, 'nebanat'), ' | ' ORDER BY p.role) FROM app.profiles p
                   WHERE p.id IN ('9406f673-d96d-41cc-b398-a0d051f26d8b', '36ce6369-0d85-45de-9dff-59951e3787e2')), '-')

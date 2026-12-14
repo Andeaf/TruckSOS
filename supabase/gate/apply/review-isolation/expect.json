@@ -16,6 +16,14 @@
       "ci": "-",
       "why": "conturile review.* există doar pe producție"
     },
+    {
+      "k": "mecanicul review.*: specializare | zona de azi (rollback-ul pune la loc exact aceste valori)",
+      "prod": "Service mobil: anvelope, frâne, sistem de răcire, electrică|Suceava, Botoșani, Neamț",
+      "ci": "-",
+      "why": "contul review.mechanic există doar pe producție; altă valoare decât asta = rollback-ul n-ar readuce starea exactă -> STOP, se actualizează rollback-ul"
+    },
+    { "k": "date mixte vechi: anunturi demo cu mecanic real | candidaturi reale la anunturi demo | candidaturi demo la anunturi reale (informativ)", "info": "după aplicare, aceste rânduri devin invizibile pentru omul real, iar contul demo nu le mai poate schimba; pe 14 dec erau 0|0|0" },
+    { "k": "date mixte vechi: conversatii demo-real | mesaje demo in ele | mesaje demo in canal (informativ)", "info": "pe 14 dec: 8 conversații mixte (sept–oct); contul demo nu mai poate scrie / edita în ele, dar poate șterge" },
     { "k": "conturile review.*: banate pana la (informativ; banul se ridica DOAR dupa aplicare)", "info": "banul pus pe 14 dec 2026 (până pe 21 dec); se ridică din panoul de admin abia după 04 + 05" },
     {
       "k": "istoric migrari (ultimele 6 versiuni)",
@@ -69,7 +77,7 @@
       "ci": "",
       "why": "conturile review.* există doar pe producție (în CI comparația dă NULL)"
     },
-    { "k": "politici RESTRICTIVE review_isolation | triggere zz_review_isolation (asteptat 5|9)", "v": "5|9" },
+    { "k": "politici RESTRICTIVE review_isolation | triggere zz_review_isolation (asteptat 5|10)", "v": "5|10" },
     { "k": "clientul nu citeste app.review_accounts: SELECT anon | authenticated (asteptat false|false)", "v": "false|false" },
     { "k": "EXECUTE: review_account_ids anon | viewer_sees_review_content anon | viewer_sees_review_content authenticated (asteptat true|false|true)", "v": "true|false|true" },
     { "k": "cautarile: search_mechanics authenticated | search_users authenticated | guest_search_mechanics anon (asteptat true|true|true)", "v": "true|true|true" },
