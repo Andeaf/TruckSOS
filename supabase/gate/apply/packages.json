@@ -1,3 +1,9 @@
 {
-  "packages": []
+  "packages": [
+    {
+      "id": "review-isolation",
+      "title": "Izolarea conturilor demo pentru recenzori (20261214000100_review_accounts_isolation)",
+      "migrations": ["20261214000100_review_accounts_isolation"]
+    }
+  ]
 }
