@@ -21,17 +21,56 @@ const base: GuestAnnouncement = {
 };
 
 describe('guestAnnouncementToAnnouncement', () => {
-  it('location NULL (serverul de după 20261205000100) → textul „Zonă aproximativă (~1 km)”', () => {
+  it('location NULL + coordonate aproximative → textul „Zonă aproximativă (~1 km)”', () => {
     expect(guestAnnouncementToAnnouncement(base).location).toBe('guest.approxArea');
   });
 
-  it('location goală sau doar spații → același text de rezervă', () => {
+  it('location goală sau doar spații + coordonate → același text de rezervă', () => {
     expect(guestAnnouncementToAnnouncement({ ...base, location: '' }).location).toBe('guest.approxArea');
     expect(guestAnnouncementToAnnouncement({ ...base, location: '   ' }).location).toBe('guest.approxArea');
   });
 
   it('location prezentă (server fără migrare) → rămâne cum e', () => {
     expect(guestAnnouncementToAnnouncement({ ...base, location: 'DN1 km 42' }).location).toBe('DN1 km 42');
+  });
+
+  it('fără coordonate (ambele null) → location goală, fără text despre zonă', () => {
+    const a = guestAnnouncementToAnnouncement({ ...base, lat_approx: null, lng_approx: null });
+    expect(a.location).toBe('');
+    expect(a.latitude).toBeNull();
+    expect(a.longitude).toBeNull();
+  });
+
+  it('doar una dintre coordonate lipsește → tratat ca fără coordonate', () => {
+    expect(guestAnnouncementToAnnouncement({ ...base, lat_approx: null }).location).toBe('');
+    expect(guestAnnouncementToAnnouncement({ ...base, lng_approx: null }).location).toBe('');
+  });
+
+  it('coordonate ca string numeric → numere, iar textul de zonă rămâne', () => {
+    const a = guestAnnouncementToAnnouncement({
+      ...base,
+      lat_approx: '44.43' as unknown as number,
+      lng_approx: '26.10' as unknown as number,
+    });
+    expect(a.latitude).toBe(44.43);
+    expect(a.longitude).toBe(26.1);
+    expect(a.location).toBe('guest.approxArea');
+  });
+
+  it('coordonate string goale sau nenumerice → fără coordonate, fără text', () => {
+    const a = guestAnnouncementToAnnouncement({
+      ...base,
+      lat_approx: '' as unknown as number,
+      lng_approx: 'abc' as unknown as number,
+    });
+    expect(a.latitude).toBeNull();
+    expect(a.longitude).toBeNull();
+    expect(a.location).toBe('');
+  });
+
+  it('fără coordonate dar cu location de la server → location rămâne cum e', () => {
+    const a = guestAnnouncementToAnnouncement({ ...base, location: 'DN1 km 42', lat_approx: null, lng_approx: null });
+    expect(a.location).toBe('DN1 km 42');
   });
 
   it('coordonatele aproximative iau locul celor exacte; ce nu vede oaspetele rămâne gol', () => {
@@ -53,5 +92,7 @@ describe('toNumberOrNull', () => {
     expect(toNumberOrNull(null)).toBeNull();
     expect(toNumberOrNull(undefined)).toBeNull();
     expect(toNumberOrNull('abc')).toBeNull();
+    expect(toNumberOrNull('')).toBeNull();
+    expect(toNumberOrNull('  ')).toBeNull();
   });
 });

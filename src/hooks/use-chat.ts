@@ -1,8 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 
+import {
+  applyIncomingMessage,
+  collectLastMessageTimes,
+  conversationActivityAt,
+  laterTimestamp,
+  sortByActivity,
+  withLastMessageTimes,
+  type IncomingMessageStamp,
+  type LastMessageRow,
+} from '@/lib/conversation-activity';
 import { translateDbError } from '@/lib/db-errors';
 import { supabase } from '@/lib/supabase';
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import {
   fetchReplyEmbed,
   replyEmbed,
@@ -144,11 +156,9 @@ export async function fetchMessageAnnouncementContext(
   return (data as MessageAnnouncementContext | null) ?? null;
 }
 
-/** Ultima activitate a conversației: ultimul mesaj (migrarea 20260811) sau, pe schema
- * veche / fără mesaje, crearea. Sortarea listei ȘI ora de pe card folosesc același reper. */
-export function conversationActivityAt(conv: Conversation): string {
-  return conv.last_message_at ?? conv.created_at;
-}
+/** Ultima activitate a conversației: cel mai nou dintre ultimul mesaj și creare. Sortarea
+ * listei ȘI ora de pe card folosesc același reper (logica pură: lib/conversation-activity). */
+export { conversationActivityAt };
 
 /**
  * Catch-up după fundal (10 sept 2026). Bug raportat: tap pe notificarea unui mesaj
@@ -241,24 +251,63 @@ const CONVERSATION_SELECT =
   'driver:profiles!driver_id(full_name,avatar_path,deleted_at,role), ' +
   'mechanic:profiles!mechanic_id(full_name,avatar_path,deleted_at,role)';
 
+const LAST_MESSAGE_SELECT: string = 'id, messages!conversation_id(created_at)';
+const SILENT_REFRESH_GAP_MS = 5000;
+
+async function fetchLastMessageRows(userId: string): Promise<LastMessageRow[]> {
+  try {
+    const { data, error } = await supabase
+      .from('conversations')
+      .select(LAST_MESSAGE_SELECT)
+      .or(`driver_id.eq.${userId},mechanic_id.eq.${userId}` as never)
+      .order('created_at', { ascending: false })
+      .limit(200)
+      .order('created_at', { referencedTable: 'messages', ascending: false })
+      .limit(1, { referencedTable: 'messages' });
+    if (error || !data) return [];
+    return data as unknown as LastMessageRow[];
+  } catch {
+    return [];
+  }
+}
+
+export interface ConversationLiveListeners {
+  onMessage: (message: IncomingMessageStamp) => void;
+  onConversation: () => void;
+}
+
 export function useConversations(userId: string | undefined) {
   const [conversations, setConversations] = useState<ConversationWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
+  const conversationsRef = useRef<ConversationWithDetails[]>([]);
+  conversationsRef.current = conversations;
+  const knownRef = useRef<Record<string, string>>({});
+  const seqRef = useRef(0);
+  const silentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSilentRef = useRef(0);
+  const isFocused = useIsFocused();
+  const focusedRef = useRef(isFocused);
+  focusedRef.current = isFocused;
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async (silent: boolean): Promise<boolean> => {
     // Fără user încă (sesiune în hidratare): nu lăsa `loading` blocat pe true —
     // pe iOS asta ținea insetul de RefreshControl inserat (gol sub antet).
     if (!userId) {
       setLoading(false);
-      return;
+      return true;
     }
-    setLoading(true);
+    const seq = ++seqRef.current;
+    if (!silent) setLoading(true);
 
-    const { data: deletions } = await supabase
+    const { data: deletions, error: deletionsError } = await supabase
       .from('conversation_deletions')
       .select('conversation_id')
       .eq('user_id', userId)
       .limit(500);
+    if (deletionsError) {
+      if (seq === seqRef.current) setLoading(false);
+      return false;
+    }
     const deletedIds = (deletions ?? []).map((d) => d.conversation_id);
 
     let query = supabase
@@ -272,22 +321,76 @@ export function useConversations(userId: string | undefined) {
       query = query.not('id', 'in', `(${deletedIds.join(',')})`) as never;
     }
 
-    const { data } = await query;
-    const rows = (data as unknown as ConversationWithDetails[]) ?? [];
-    // Sortare PE CLIENT după ultima activitate, nu ORDER BY last_message_at pe server:
-    // coloana există abia după migrarea 20260811, iar un ORDER BY pe o coloană lipsă
-    // ar goli lista. Fallback-ul din conversationActivityAt ține sortarea corectă
-    // (după creare) și pe schema veche.
-    rows.sort(
-      (a, b) =>
-        new Date(conversationActivityAt(b)).getTime() -
-        new Date(conversationActivityAt(a)).getTime()
-    );
-    setConversations(rows);
+    const [{ data, error }, lastRows] = await Promise.all([query, fetchLastMessageRows(userId)]);
+    if (seq !== seqRef.current) return true;
     setLoading(false);
+    if (error) return false;
+    const rows = (data as unknown as ConversationWithDetails[]) ?? [];
+    knownRef.current = collectLastMessageTimes(lastRows, knownRef.current);
+    // Sortare PE CLIENT după ultima activitate, nu ORDER BY pe server. Pe producție
+    // `conversations` nu are o coloană last_message_at (nu e în baseline), deci ora ultimului
+    // mesaj vine din cererea separată de mai sus; fără ea, activitatea e crearea conversației.
+    setConversations(sortByActivity(withLastMessageTimes(rows, knownRef.current)));
+    return true;
   }, [userId]);
 
-  return { conversations, loading, refresh };
+  const refresh = useCallback(async () => {
+    await load(false);
+  }, [load]);
+
+  const scheduleSilentRefresh = useCallback(() => {
+    if (silentTimerRef.current) return;
+    const run = async (attempt: number) => {
+      silentTimerRef.current = null;
+      lastSilentRef.current = Date.now();
+      const ok = await load(true);
+      if (!ok && attempt < 2 && !silentTimerRef.current) {
+        silentTimerRef.current = setTimeout(() => void run(attempt + 1), 2500);
+      }
+    };
+    const wait = Math.max(500, SILENT_REFRESH_GAP_MS - (Date.now() - lastSilentRef.current));
+    silentTimerRef.current = setTimeout(() => void run(0), wait);
+  }, [load]);
+
+  useEffect(() => {
+    knownRef.current = {};
+    seqRef.current += 1;
+    setConversations((prev) => (prev.length > 0 ? [] : prev));
+    return () => {
+      if (silentTimerRef.current) clearTimeout(silentTimerRef.current);
+      silentTimerRef.current = null;
+    };
+  }, [userId]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && focusedRef.current) scheduleSilentRefresh();
+    });
+    return () => sub.remove();
+  }, [scheduleSilentRefresh]);
+
+  useReconnectRefresh(scheduleSilentRefresh, { foreground: false });
+
+  const liveUpdates = useMemo<ConversationLiveListeners>(
+    () => ({
+      onMessage: (message) => {
+        const later = laterTimestamp(knownRef.current[message.conversation_id], message.created_at);
+        if (later) knownRef.current[message.conversation_id] = later;
+        if (!conversationsRef.current.some((c) => c.id === message.conversation_id)) {
+          scheduleSilentRefresh();
+          return;
+        }
+        setConversations((prev) => {
+          const next = applyIncomingMessage(prev, message).rows;
+          return next === prev ? prev : (next as ConversationWithDetails[]);
+        });
+      },
+      onConversation: scheduleSilentRefresh,
+    }),
+    [scheduleSilentRefresh],
+  );
+
+  return { conversations, loading, refresh, liveUpdates };
 }
 
 /** Mesajul de chat privat cu embed-urile hidratate (payload-ul Realtime nu le aduce). */
@@ -350,6 +453,7 @@ export function useMessages(conversationId: string) {
   }, [conversationId]);
 
   useCatchUpOnResume(catchUp);
+  useReconnectRefresh(catchUp, { foreground: false });
 
   // Adaugă un mesaj; la id duplicat ÎMBINĂ rândurile în loc să-l ignore pe al doilea.
   // Cursa Realtime vs. optimist: dacă evenimentul Realtime (rând brut) sosea înaintea
@@ -981,8 +1085,13 @@ export function useCoalescedRecount(recount: () => Promise<void>): () => void {
 /** Ce fel de eveniment a schimbat (posibil) bulinele chatului privat. */
 export type UnreadCountsEvent = 'message' | 'read' | 'conversation';
 
-export function useUnreadCounts(userId: string | undefined): { counts: Record<string, number>; refresh: () => Promise<void> } {
+export function useUnreadCounts(
+  userId: string | undefined,
+  listeners?: ConversationLiveListeners,
+): { counts: Record<string, number>; refresh: () => Promise<void> } {
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const listenersRef = useRef(listeners);
+  listenersRef.current = listeners;
   // Ids-urile conversațiilor curente, pentru subscripții Realtime FILTRATE.
   // Subscripția nefiltrată pe `messages` nu livra evenimente către destinatar
   // (RLS-ul cu JOIN pe conversations + lipsa filtrului), în timp ce canalul global
@@ -1033,6 +1142,11 @@ export function useUnreadCounts(userId: string | undefined): { counts: Record<st
   }, [userId]);
 
   const scheduleRecount = useCoalescedRecount(fetchCounts);
+
+  useReconnectRefresh(() => {
+    void refreshConversationIds();
+    scheduleRecount();
+  }, { foreground: false });
 
   // Punctul de intrare pentru evenimentele care schimbă bulinele; nu primește payload-ul
   // postgres_changes. Varianta A (broadcast) va chema aceeași funcție.
@@ -1085,8 +1199,9 @@ export function useUnreadCounts(userId: string | undefined): { counts: Record<st
     if (convIdsKey) {
       const filter = `conversation_id=in.(${convIdsKey})`;
       channel = channel
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter }, () => {
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter }, (payload) => {
           handleCountsEvent('message');
+          listenersRef.current?.onMessage(payload.new as IncomingMessageStamp);
         })
         // UPDATE = tombstone/editare: recalculăm ca badge-ul să scadă când un necitit e șters.
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter }, () => {
@@ -1106,9 +1221,11 @@ export function useUnreadCounts(userId: string | undefined): { counts: Record<st
       // conversație cu cineva).
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversations', filter: `driver_id=eq.${userId}` }, () => {
         handleCountsEvent('conversation');
+        listenersRef.current?.onConversation();
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversations', filter: `mechanic_id=eq.${userId}` }, () => {
         handleCountsEvent('conversation');
+        listenersRef.current?.onConversation();
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };

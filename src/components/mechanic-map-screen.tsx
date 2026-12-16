@@ -389,7 +389,7 @@ export default function MechanicMapScreen({ guest = false }: { guest?: boolean }
             {showLocationCard ? (
               <LocationPrimerCard floating onEnable={handleEnableLocation} />
             ) : null}
-            {missingCount > 0 ? (
+            {missingCount > 0 && !guest ? (
               <Pressable
                 onPress={openMissing}
                 accessibilityRole="button"

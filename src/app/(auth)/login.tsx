@@ -115,8 +115,12 @@ export default function LoginScreen() {
       {/* 6 oct: Google (+ Apple pe iOS) — se randează doar când furnizorii sunt disponibili. */}
       <SocialSignIn origin="login" />
 
-      {/* 8.2 (C8.2): „Continuând, accepți Termenii și Politica” — sub butoanele Google/Apple. */}
-      <ConsentNotice />
+      <Button
+        title={t('auth.login.continueAsGuest')}
+        variant="secondary"
+        onPress={() => void handleContinueAsGuest()}
+        loading={guestLoading}
+      />
     </View>
   );
 
@@ -131,15 +135,10 @@ export default function LoginScreen() {
     </View>
   );
 
-  const guestButton = (
-    <View style={wide ? styles.guestWide : undefined}>
-      <Button
-        title={t('auth.login.continueAsGuest')}
-        variant="secondary"
-        onPress={() => void handleContinueAsGuest()}
-        loading={guestLoading}
-      />
-      {/* 8.2 (C8.2): politica și termenii, accesibile și fără cont. */}
+  const legal = (
+    <View style={wide ? styles.legalWide : styles.legal}>
+      {/* 8.2 (C8.2): „Continuând, accepți Termenii și Politica”, apoi politica și termenii, accesibile și fără cont. */}
+      <ConsentNotice />
       <Pressable
         style={styles.guestPrivacy}
         onPress={() => router.push('/(auth)/privacy' as never)}
@@ -192,7 +191,7 @@ export default function LoginScreen() {
             </ThemedText>
             <View style={styles.wideFormFields}>{form}</View>
             {footer}
-            {guestButton}
+            {legal}
           </View>
         </ScrollView>
       </ThemedView>
@@ -217,7 +216,7 @@ export default function LoginScreen() {
 
           {footer}
 
-          {guestButton}
+          {legal}
         </ScrollView>
       </KeyboardAvoidingView>
     </ThemedView>
@@ -288,7 +287,8 @@ const styles = StyleSheet.create({
   wideTitle: { fontSize: 26, fontWeight: '800', letterSpacing: -0.4, lineHeight: 32 },
   wideSubtitle: { fontSize: 14, fontWeight: '600', marginTop: 4 },
   wideFormFields: { marginTop: 28, marginBottom: 18 },
-  guestWide: { marginTop: 18 },
+  legal: { gap: Spacing.one },
+  legalWide: { marginTop: 18, gap: Spacing.one },
   guestPrivacy: { alignSelf: 'center', paddingVertical: Spacing.two, marginTop: Spacing.one },
   guestPrivacyText: { fontSize: 14, fontWeight: '600', textDecorationLine: 'underline' },
 });

@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useScrollToTop } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -44,6 +45,9 @@ export function GuestAnnouncementsScreen() {
     }, [refresh]),
   );
 
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
+
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const onPullRefresh = useCallback(async () => {
     setPullRefreshing(true);
@@ -64,6 +68,7 @@ export function GuestAnnouncementsScreen() {
       {hasDraft ? <AnnouncementDraftBanner onPress={openNew} discardable /> : null}
 
       <FlatList
+        ref={listRef}
         data={announcements}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}

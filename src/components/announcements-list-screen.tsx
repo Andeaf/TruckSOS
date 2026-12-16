@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -55,6 +56,8 @@ function isResolvePromptDue(a: Announcement, now: number): boolean {
  * își vede propriile anunțuri direct în feed — decizia „fără pagină separată").
  */
 export function AnnouncementsListScreen() {
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
   // 1.1 (B3): `pendingDraft` = anunț început ca oaspete, încă nepublicat (B2).
   const { profile, pendingDraft } = useAuth();
   const { t } = useTranslation();
@@ -253,6 +256,7 @@ export function AnnouncementsListScreen() {
       ) : null}
 
       <FlatList
+        ref={listRef}
         data={filtered}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}

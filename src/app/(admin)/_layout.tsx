@@ -12,6 +12,7 @@ import {
 import { AdminTabBar, useWideLayout } from '@/components/web-sidebar';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchPendingReportsCount } from '@/hooks/use-admin';
+import { TabIcon } from '@/components/ui/tab-icon';
 import { formatBadge } from '@/lib/badge';
 
 /** Grupul admin (Faza 16). Paralel cu (driver)/(mechanic). */
@@ -74,8 +75,14 @@ export default function AdminLayout() {
         options={{
           title: t('admin.tabs.reports'),
           tabBarLabel: tabLabel(t('admin.tabs.reports'), tabFontSize),
-          tabBarBadge: pending > 0 ? formatBadge(pending) : undefined,
-          tabBarIcon: ({ color, size }) => <Feather name="flag" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon
+              name="flag"
+              size={size}
+              color={color}
+              badge={pending > 0 ? formatBadge(pending) : undefined}
+            />
+          ),
         }}
         listeners={{ tabPress: refreshPending }}
       />

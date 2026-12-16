@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import { supabase } from '@/lib/supabase';
 import type { MentionUser } from '@/lib/mention-search';
 import type { Profile, Role } from '@/types/database';
@@ -24,6 +25,9 @@ const DEBOUNCE_MS = 300;
 export function useMechanicSearch(query: string) {
   const [results, setResults] = useState<MechanicSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => setReloadKey((n) => n + 1), []);
+  useReconnectRefresh(reload, { foreground: false });
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -49,7 +53,7 @@ export function useMechanicSearch(query: string) {
       active = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, reloadKey]);
 
   return { results, loading };
 }
@@ -62,11 +66,14 @@ export function useMechanicSearch(query: string) {
 export function useAllMechanics() {
   const [mechanics, setMechanics] = useState<MechanicSearchResult[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => setReloadKey((n) => n + 1), []);
+  useReconnectRefresh(reload, { foreground: false });
 
   useEffect(() => {
     let active = true;
     (async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('profiles')
         .select('id,full_name,specialization,activity_zone,rating_avg,rating_count,avatar_path')
         .eq('role', 'mechanic')
@@ -74,6 +81,10 @@ export function useAllMechanics() {
         .order('full_name', { ascending: true })
         .limit(300);
       if (!active) return;
+      if (error) {
+        setLoading(false);
+        return;
+      }
       const list = ((data as unknown as MechanicSearchResult[]) ?? []).slice();
       list.sort((a, b) => a.full_name.localeCompare(b.full_name, 'ro', { sensitivity: 'base' }));
       setMechanics(list);
@@ -82,7 +93,7 @@ export function useAllMechanics() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   return { mechanics, loading };
 }
@@ -92,6 +103,9 @@ export function useAllMechanics() {
 export function useUserSearch(query: string) {
   const [results, setResults] = useState<UserSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => setReloadKey((n) => n + 1), []);
+  useReconnectRefresh(reload, { foreground: false });
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -117,7 +131,7 @@ export function useUserSearch(query: string) {
       active = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, reloadKey]);
 
   return { results, loading };
 }

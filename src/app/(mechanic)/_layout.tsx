@@ -19,6 +19,9 @@ import { OpenAnnouncementsProvider } from '@/hooks/use-open-announcements';
 import { RadiusFilterProvider } from '@/hooks/use-radius-filter';
 import { formatBadge } from '@/lib/badge';
 import { CONVERSATIONS_LIST_TARGET } from '@/lib/cancel-on-back';
+import { useTabPress } from '@/hooks/use-tab-press';
+
+const HIDDEN_TABS = ['profile', 'public-profile'] as const;
 
 export default function MechanicLayout() {
   // RadiusFilterProvider trebuie să învelească componenta care citește `useRadiusFilter`
@@ -36,6 +39,7 @@ export default function MechanicLayout() {
 
 function MechanicTabs() {
   const theme = useTheme();
+  const tabPress = useTabPress(HIDDEN_TABS);
   const { t } = useTranslation();
   const { session } = useAuth();
   const userId = session?.user.id;
@@ -80,6 +84,7 @@ function MechanicTabs() {
       backBehavior="initialRoute"
       initialRouteName="feed"
       tabBar={(props) => <AppTabBar {...props} />}
+      screenListeners={tabPress.screenListeners}
       screenOptions={{
         headerShown: false,
         tabBarPosition: wide ? 'left' : 'bottom',
@@ -103,13 +108,13 @@ function MechanicTabs() {
           tabBarLabel: tabLabel(t('mechanic.tabs.map'), tabFontSize),
           tabBarIcon: ({ color, size }) => <TabIcon name="map" size={size} color={color} />,
         }}
-        listeners={{
-          tabPress: () => {
+        listeners={tabPress.listenersFor('map', {
+          onPress: () => {
             refreshFeed();
             refreshApps();
             refreshMarket();
           },
-        }}
+        })}
       />
       <Tabs.Screen
         name="feed"
@@ -120,14 +125,14 @@ function MechanicTabs() {
             <TabIcon name="truck" size={size} color={color} dot={feedNew} />
           ),
         }}
-        listeners={{
+        listeners={tabPress.listenersFor('feed', {
           // Deschiderea Feed-ului = „văzut": stinge bulina (scrie feed_last_seen).
-          tabPress: () => {
+          onPress: () => {
             markFeedSeen();
             refreshApps();
             refreshMarket();
           },
-        }}
+        })}
       />
       <Tabs.Screen
         name="applications"
@@ -138,31 +143,34 @@ function MechanicTabs() {
             <TabIcon name="clipboard" size={size} color={color} dot={appsNew} />
           ),
         }}
-        listeners={{
-          tabPress: () => {
+        listeners={tabPress.listenersFor('applications', {
+          onPress: () => {
             markAppsSeen();
             refreshFeed();
             refreshMarket();
           },
-        }}
+        })}
       />
       <Tabs.Screen
         name="conversations"
         options={{
           title: t('mechanic.tabs.conversations'),
           tabBarLabel: tabLabel(t('mechanic.tabs.conversations'), tabFontSize),
-          tabBarBadge: totalUnread > 0 ? formatBadge(totalUnread) : undefined,
           tabBarIcon: ({ color, size }) => (
-            <TabIcon name="message-circle" size={size} color={color} />
+            <TabIcon
+              name="message-circle"
+              size={size}
+              color={color}
+              badge={totalUnread > 0 ? formatBadge(totalUnread) : undefined}
+            />
           ),
         }}
-        listeners={({ navigation }) => ({
+        listeners={tabPress.listenersFor('conversations', {
           // Tap pe tab-ul Chat → mereu lista de conversații, nu un chat rămas deschis
-          tabPress: (e) => {
-            e.preventDefault();
-            // `pop`: scoate din stivă chatul / canalul deschis, nu pune o listă nouă peste el
-            // (altfel Back-ul din listă ducea înapoi în canal — bug-ul din 10 dec 2026).
-            navigation.navigate('conversations', CONVERSATIONS_LIST_TARGET);
+          // `pop`: scoate din stivă chatul / canalul deschis, nu pune o listă nouă peste el
+          // (altfel Back-ul din listă ducea înapoi în canal — bug-ul din 10 dec 2026).
+          chatListTarget: CONVERSATIONS_LIST_TARGET,
+          onPress: () => {
             refreshFeed();
             refreshApps();
             refreshMarket();
@@ -179,14 +187,14 @@ function MechanicTabs() {
             <TabIcon name="shopping-bag" size={size} color={color} dot={marketNew} />
           ),
         }}
-        listeners={{
+        listeners={tabPress.listenersFor('market', {
           // Deschiderea Marketului = „văzut": stinge bulina (scrie market_last_seen).
-          tabPress: () => {
+          onPress: () => {
             markMarketSeen();
             refreshFeed();
             refreshApps();
           },
-        }}
+        })}
       />
       {/* Profilul se deschide din butonul-avatar al antetului (ScreenHeader.profileButton). */}
       <Tabs.Screen name="profile" options={{ href: null }} />

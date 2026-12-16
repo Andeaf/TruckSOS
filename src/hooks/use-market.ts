@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import { translateDbError } from '@/lib/db-errors';
 import { supabase } from '@/lib/supabase';
 import { LIST_MIN_VALIDITY_MS, signPaths } from '@/lib/signed-url-cache';
@@ -69,20 +70,22 @@ export function useMarketListings(userId: string | undefined, filters: MarketFee
   // Contor de cereri: un răspuns sosit după o cerere mai nouă (refresh sau filtre
   // schimbate) e ignorat, ca să nu suprascrie lista curentă cu rezultate vechi.
   const requestIdRef = useRef(0);
+  const listedFetchRef = useRef<unknown>(null);
 
   const trimmedQuery = query.trim();
   const searching = trimmedQuery.length >= 2 && !mine;
 
   const fetchPage = useCallback(
-    async (offset: number): Promise<MarketListing[]> => {
+    async (offset: number): Promise<MarketListing[] | null> => {
       if (searching) {
-        const { data } = await supabase.rpc('search_market_listings', {
+        const { data, error } = await supabase.rpc('search_market_listings', {
           p_query: trimmedQuery,
           p_category: category,
           p_sort: sort,
           p_limit: MARKET_PAGE_SIZE,
           p_offset: offset,
         } as never);
+        if (error) return null;
         return (data as unknown as MarketListing[]) ?? [];
       }
 
@@ -97,7 +100,8 @@ export function useMarketListings(userId: string | undefined, filters: MarketFee
       if (sort === 'price_asc') q = q.order('price', { ascending: true });
       else if (sort === 'price_desc') q = q.order('price', { ascending: false });
       else q = q.order('created_at', { ascending: false });
-      const { data } = await q.range(offset, offset + MARKET_PAGE_SIZE - 1);
+      const { data, error } = await q.range(offset, offset + MARKET_PAGE_SIZE - 1);
+      if (error) return null;
       return (data as unknown as MarketListing[]) ?? [];
     },
     [searching, trimmedQuery, category, sort, mine, userId],
@@ -115,6 +119,15 @@ export function useMarketListings(userId: string | undefined, filters: MarketFee
     setLoadingMore(false); // un loadMore în zbor devine învechit; nu-l lăsa blocat pe true
     const page = await fetchPage(0);
     if (requestId !== requestIdRef.current) return;
+    if (!page) {
+      if (listedFetchRef.current !== fetchPage) {
+        setListings([]);
+        setHasMore(false);
+      }
+      setLoading(false);
+      return;
+    }
+    listedFetchRef.current = fetchPage;
     setListings(page);
     setHasMore(page.length === MARKET_PAGE_SIZE);
     setLoading(false);
@@ -129,6 +142,10 @@ export function useMarketListings(userId: string | undefined, filters: MarketFee
     const page = await fetchPage(listingsRef.current.length);
     // Pagina aparține unei căutări/liste vechi: nu o amesteca cu lista nouă.
     if (requestId !== requestIdRef.current) return;
+    if (!page) {
+      setLoadingMore(false);
+      return;
+    }
     setListings((prev) => {
       // Dedup pe id: offset-ul poate aluneca dacă apar anunțuri noi între pagini.
       const seen = new Set(prev.map((l) => l.id));
@@ -142,6 +159,8 @@ export function useMarketListings(userId: string | undefined, filters: MarketFee
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useReconnectRefresh(() => (listingsRef.current.length <= MARKET_PAGE_SIZE ? refresh() : undefined));
 
   return { listings, covers, loading, loadingMore, hasMore, refresh, loadMore };
 }

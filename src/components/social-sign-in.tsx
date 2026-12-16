@@ -74,6 +74,22 @@ export function SocialSignIn({ origin }: SocialSignInProps) {
         <View style={styles.dividerLine} />
       </View>
 
+      {appleReady ? (
+        busy === 'apple' ? (
+          <View style={[styles.appleButton, styles.appleBusy]}>
+            <ActivityIndicator color="#FFFFFF" />
+          </View>
+        ) : (
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+            cornerRadius={Radius.control}
+            style={[styles.appleButton, busy !== null && styles.dimmed]}
+            onPress={() => run('apple')}
+          />
+        )
+      ) : null}
+
       {googleReady ? (
         <Pressable
           onPress={() => run('google')}
@@ -94,22 +110,6 @@ export function SocialSignIn({ origin }: SocialSignInProps) {
             </>
           )}
         </Pressable>
-      ) : null}
-
-      {appleReady ? (
-        busy === 'apple' ? (
-          <View style={[styles.appleButton, styles.appleBusy]}>
-            <ActivityIndicator color="#FFFFFF" />
-          </View>
-        ) : (
-          <AppleAuthentication.AppleAuthenticationButton
-            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-            cornerRadius={Radius.control}
-            style={[styles.appleButton, busy !== null && styles.dimmed]}
-            onPress={() => run('apple')}
-          />
-        )
       ) : null}
 
       {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}

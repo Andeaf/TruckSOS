@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -55,6 +56,8 @@ function hasLocation(a: { latitude: number | null; longitude: number | null }): 
 }
 
 export default function MechanicFeedScreen() {
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
   // Tab-ul de start al mecanicului: back-ul de aici întreabă dacă închide aplicația.
   useExitConfirm();
   // 1.1 (7.6): contul existent fără permisiunea de notificări (telefon nou / reinstalare)
@@ -293,6 +296,7 @@ export default function MechanicFeedScreen() {
       ) : null}
 
       <FlatList
+        ref={listRef}
         data={visible}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => item.id}

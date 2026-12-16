@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -154,6 +155,8 @@ function ApplicationCard({
 }
 
 export default function ApplicationsScreen() {
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
   const { t } = useTranslation();
   const { applications, loading, refresh } = useMyApplications();
   const router = useRouter();
@@ -226,6 +229,7 @@ export default function ApplicationsScreen() {
       <ScreenHeader title={t('mechanic.applications.title')} profileButton />
 
       <FlatList
+        ref={listRef}
         data={applications}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}

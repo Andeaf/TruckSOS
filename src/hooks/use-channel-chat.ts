@@ -12,6 +12,7 @@ import {
 import { emitReadsChanged, onReadsChanged } from '@/lib/read-events';
 import { dismissThreadNotifications } from '@/lib/push';
 import { useBlocked } from '@/hooks/use-blocked';
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import {
   CATCH_UP_LIMIT,
   CATCH_UP_OVERLAP,
@@ -67,18 +68,20 @@ export function useChannels() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('channels')
       .select('*')
       .order('created_at', { ascending: true })
       .limit(20);
-    setChannels((data as Channel[]) ?? []);
+    if (!error) setChannels((data as Channel[]) ?? []);
     setLoading(false);
   }, []);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useReconnectRefresh(refresh);
 
   return { channels, loading, refresh };
 }
@@ -127,6 +130,7 @@ export function useChannelMessages(channelId: string) {
   }, [channelId]);
 
   useCatchUpOnResume(catchUp);
+  useReconnectRefresh(catchUp, { foreground: false });
 
   // Adaugă un mesaj; la id duplicat ÎMBINĂ rândurile în loc să-l ignore pe al doilea.
   // Cursa Realtime vs. optimist: dacă evenimentul Realtime (rând brut) sosea înaintea
@@ -516,6 +520,7 @@ export function useChannelUnreadCount(userId: string | undefined, channelId: str
   }, [userId, channelId]);
 
   const scheduleRecount = useCoalescedRecount(fetchCount);
+  useReconnectRefresh(scheduleRecount, { foreground: false });
 
   // Punctul de intrare pentru evenimentele Realtime ale bulinei; primește DOAR rândul.
   // Varianta A (broadcast) va chema aceeași funcție.

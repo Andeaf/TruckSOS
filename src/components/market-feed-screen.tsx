@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator,
@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -68,6 +69,8 @@ const VIEW_MODE_KEY = 'market_view_mode';
 type MarketViewMode = 'grid' | 'list';
 
 export function MarketFeedScreen({ role, guest = false }: MarketFeedScreenProps) {
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
   const { t } = useTranslation();
   const theme = useTheme();
   const scheme = useResolvedScheme();
@@ -304,6 +307,7 @@ export function MarketFeedScreen({ role, guest = false }: MarketFeedScreenProps)
       </ScrollView>
 
       <FlatList
+        ref={listRef}
         // Schimbarea lui numColumns cere remount → key pe aspect (limitare FlatList).
         key={viewMode}
         data={listings}

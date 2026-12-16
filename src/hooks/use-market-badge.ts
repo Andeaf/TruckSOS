@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -63,6 +64,8 @@ export function useMarketBadge(userId: string | undefined) {
     });
     return () => sub.remove();
   }, [compute]);
+
+  useReconnectRefresh(compute, { foreground: false });
 
   return { hasNew, refresh: compute, markSeen };
 }
