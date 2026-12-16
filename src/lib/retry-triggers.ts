@@ -1,5 +1,13 @@
 import { AppState, type AppStateStatus } from 'react-native';
-import type { NetworkState } from 'expo-network';
+
+import {
+  initialConnectivity,
+  recheckDelayMs,
+  reduceConnectivity,
+  type ConnectivityModel,
+  type ConnectivityReason,
+  type NetworkLike,
+} from '@/lib/online-state';
 
 /**
  * „Acum merită să reîncerci" (15 oct 2026): un singur abonament la AppState +
@@ -13,56 +21,91 @@ import type { NetworkState } from 'expo-network';
  */
 
 type Listener = () => void;
+export type ConnectivityListener = (event: { reason: ConnectivityReason; awayMs: number }) => void;
 
-const listeners = new Set<Listener>();
-let subscriptions: { remove(): void }[] = [];
-let appState: AppStateStatus = AppState.currentState;
-/** Ultima stare de rețea văzută; null = fără reper încă (primul eveniment e doar reperul). */
-let network: { reachable: boolean; type: string | null } | null = null;
+const retryListeners = new Set<Listener>();
+const connectivityListeners = new Set<ConnectivityListener>();
+const onlineListeners = new Set<Listener>();
 
-function notify() {
-  listeners.forEach((listener) => listener());
+let started = false;
+let model: ConnectivityModel = initialConnectivity('active', Date.now());
+let recheckTimer: ReturnType<typeof setTimeout> | null = null;
+let recheckAttempt = 0;
+let appActive = true;
+let readNetworkState: (() => Promise<NetworkLike>) | null = null;
+
+function emit(reason: ConnectivityReason, awayMs: number) {
+  retryListeners.forEach((listener) => listener());
+  connectivityListeners.forEach((listener) => listener({ reason, awayMs }));
+}
+
+function clearRecheck() {
+  if (recheckTimer) clearTimeout(recheckTimer);
+  recheckTimer = null;
+}
+
+function scheduleRecheck() {
+  clearRecheck();
+  if (!readNetworkState || !appActive) return;
+  recheckTimer = setTimeout(() => {
+    recheckTimer = null;
+    recheck();
+  }, recheckDelayMs(recheckAttempt));
+}
+
+function recheck() {
+  if (!readNetworkState) return;
+  readNetworkState()
+    .then((state) => applyNetwork(state, true))
+    .catch(() => {});
+}
+
+function applyNetwork(state: NetworkLike, fromRecheck: boolean) {
+  const before = model.online;
+  const step = reduceConnectivity(model, { kind: 'network', state });
+  model = step.model;
+  if (model.online !== before) onlineListeners.forEach((listener) => listener());
+  if (step.reason) emit(step.reason, 0);
+  if (fromRecheck && model.online === false) recheckAttempt += 1;
+  else recheckAttempt = 0;
+  if (!fromRecheck || model.online === false) scheduleRecheck();
 }
 
 function handleAppState(next: AppStateStatus) {
-  const wasAway = appState === 'background' || appState === 'inactive';
-  appState = next;
-  if (next === 'active' && wasAway) notify();
-}
-
-function handleNetwork(state: NetworkState) {
-  // Pe iOS isInternetReachable = isConnected; pe web lipsesc ambele uneori → presupunem „da".
-  const reachable = state.isInternetReachable ?? state.isConnected ?? true;
-  const type = state.type ?? null;
-  const prev = network;
-  network = { reachable, type };
-  if (!prev) return;
-  if (reachable && (!prev.reachable || prev.type !== type)) notify();
+  const step = reduceConnectivity(model, { kind: 'app-state', state: next, now: Date.now() });
+  model = step.model;
+  appActive = next === 'active';
+  if (!appActive) {
+    clearRecheck();
+    return;
+  }
+  if (step.reason) emit(step.reason, step.awayMs);
+  recheckAttempt = 0;
+  scheduleRecheck();
 }
 
 function start() {
-  subscriptions.push(AppState.addEventListener('change', handleAppState));
+  if (started) return;
+  started = true;
+  model = initialConnectivity(AppState.currentState, Date.now());
+  appActive = AppState.currentState === 'active';
+  AppState.addEventListener('change', handleAppState);
   try {
     // Lazy, ca în network-diagnosis.ts: fără modulul nativ rămâne doar prim-planul.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const Network = require('expo-network') as typeof import('expo-network');
-    subscriptions.push(Network.addNetworkStateListener(handleNetwork));
+    readNetworkState = () => Network.getNetworkStateAsync();
+    Network.addNetworkStateListener((state) => applyNetwork(state, false));
     // Reperul inițial, ca PRIMA reconectare de după abonare să conteze ca schimbare
     // (dacă un eveniment ajunge mai repede, el devine reperul).
     Network.getNetworkStateAsync()
       .then((state) => {
-        if (!network && subscriptions.length > 0) handleNetwork(state);
+        if (model.online === null) applyNetwork(state, false);
       })
       .catch(() => {});
   } catch {
     // Modul indisponibil → doar prim-planul declanșează.
   }
-}
-
-function stop() {
-  subscriptions.forEach((subscription) => subscription.remove());
-  subscriptions = [];
-  network = null;
 }
 
 /**
@@ -72,15 +115,34 @@ function stop() {
  * ea, o poză care și-a epuizat reîncercările nu s-ar mai reîncărca la refresh.
  */
 export function notifyRetryTriggers(): void {
-  notify();
+  retryListeners.forEach((listener) => listener());
 }
 
-/** Abonare; întoarce dezabonarea. Listenerii nativi trăiesc doar cât există abonați. */
+/** Abonare; întoarce dezabonarea. */
 export function subscribeRetryTriggers(listener: Listener): () => void {
-  if (listeners.size === 0) start();
-  listeners.add(listener);
+  start();
+  retryListeners.add(listener);
   return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) stop();
+    retryListeners.delete(listener);
+  };
+}
+
+export function subscribeConnectivity(listener: ConnectivityListener): () => void {
+  start();
+  connectivityListeners.add(listener);
+  return () => {
+    connectivityListeners.delete(listener);
+  };
+}
+
+export function getOnlineState(): boolean | null {
+  return model.online;
+}
+
+export function subscribeOnlineState(listener: Listener): () => void {
+  start();
+  onlineListeners.add(listener);
+  return () => {
+    onlineListeners.delete(listener);
   };
 }

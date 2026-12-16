@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +31,8 @@ const FILTERS: (ReportStatus | 'all')[] = ['pending', 'reviewed', 'dismissed', '
 const LOCALE_MAP: Record<string, string> = { ro: 'ro-RO', en: 'en-GB', de: 'de-DE' };
 
 export default function AdminReports() {
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
@@ -167,6 +170,7 @@ export default function AdminReports() {
       </View>
 
       <FlatList
+        ref={listRef}
         data={reports}
         keyExtractor={(r) => r.id}
         refreshing={pullRefreshing}

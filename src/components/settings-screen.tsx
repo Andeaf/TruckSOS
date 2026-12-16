@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, AppState, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +19,13 @@ import { exportMyData } from '@/lib/export-data';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { marketPushPromptKey } from '@/components/market-push-optin-sheet';
 import { getCurrentCoords } from '@/lib/location';
-import { registerPushToken } from '@/lib/push';
+import {
+  becameGranted,
+  enableAction,
+  shouldShowSystemBlockedNotice,
+  type PermissionSnapshot,
+} from '@/lib/notification-permission';
+import { getNotificationPermissionSnapshot, registerPushToken } from '@/lib/push';
 import { hasPasswordIdentity, socialProviderLabel } from '@/lib/social-auth';
 import type { LangPref, ThemePref } from '@/lib/preferences';
 
@@ -80,6 +86,57 @@ export function SettingsScreen({
     if (error) Alert.alert(t('common.error'), t('settings.saveError'));
   }
   const hasPosition = profile?.latitude != null && profile?.longitude != null;
+
+  const userId = session?.user.id;
+  const pushOn = profile?.push_enabled ?? true;
+  const [permission, setPermission] = useState<PermissionSnapshot | null>(null);
+  const permissionRef = useRef<PermissionSnapshot | null>(null);
+  const pushOnRef = useRef(pushOn);
+  const enablingRef = useRef(false);
+
+  useEffect(() => {
+    pushOnRef.current = pushOn;
+  }, [pushOn]);
+
+  const refreshPermission = useCallback(async () => {
+    const next = await getNotificationPermissionSnapshot();
+    const previous = permissionRef.current;
+    permissionRef.current = next;
+    setPermission(next);
+    if (userId && pushOnRef.current && !enablingRef.current && becameGranted(previous, next)) {
+      void registerPushToken(userId, { prompt: false });
+    }
+    return next;
+  }, [userId]);
+
+  useEffect(() => {
+    void refreshPermission();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshPermission();
+    });
+    return () => sub.remove();
+  }, [refreshPermission]);
+
+  function openSystemSettings() {
+    Linking.openSettings().catch(() => {});
+  }
+
+  async function handlePushChange(next: boolean) {
+    void updateProfile({ push_enabled: next });
+    if (!next || !userId || enablingRef.current) return;
+    enablingRef.current = true;
+    try {
+      const action = enableAction(await refreshPermission());
+      if (action === 'open-settings') {
+        openSystemSettings();
+        return;
+      }
+      await registerPushToken(userId, { prompt: true });
+      await refreshPermission();
+    } finally {
+      enablingRef.current = false;
+    }
+  }
 
   // 1.1 (6.4): „Descarcă datele mele” — garda sincronă oprește dublul tap înainte de re-randare
   // (serverul dă exportul o dată pe zi; al doilea apel ar consuma doar mesajul „o dată pe zi”).
@@ -199,15 +256,19 @@ export function SettingsScreen({
           <SwitchRow
             icon="notifications"
             label={t('settings.pushEnabled')}
-            value={profile?.push_enabled ?? true}
-            onValueChange={(next) => {
-              updateProfile({ push_enabled: next });
-              // Pornirea comutatorului repară și un token lipsă (ex. permisiunea de
-              // notificări acordată ABIA DUPĂ login, din setările Android) — altfel
-              // înregistrarea rulează doar la pornirea aplicației. În Expo Go iese tăcut.
-              if (next && session) void registerPushToken(session.user.id, { prompt: true });
-            }}
+            value={pushOn}
+            // Pornirea comutatorului repară și un token lipsă (ex. permisiunea de
+            // notificări acordată ABIA DUPĂ login, din setările Android) — altfel
+            // înregistrarea rulează doar la pornirea aplicației. În Expo Go iese tăcut.
+            onValueChange={(next) => void handlePushChange(next)}
           />
+
+          {shouldShowSystemBlockedNotice(pushOn, permission) ? (
+            <>
+              <ListRow icon="notifications-off" label={t('settings.pushBlockedBySystem')} chevron={false} />
+              <ListRow icon="settings" label={t('photos.openSettings')} onPress={openSystemSettings} />
+            </>
+          ) : null}
 
           {/* 8 sept 2026: Marketul notifică TOȚI utilizatorii la anunț nou, deci are
               nevoie de propriul opt-out. Ascuns cât timp comutatorul global e oprit —
@@ -290,15 +351,6 @@ export function SettingsScreen({
             label={t('settings.blockedUsers')}
             onPress={() => router.push(blockedPath as never)}
           />
-          {/* 1.1 (6.4, GDPR art. 20). ListRow n-are loc de spinner: cât durează, textul din dreapta
-              arată „Se pregătește…” și rândul e dezactivat (fără onPress), ca la poziția de mai sus. */}
-          <ListRow
-            icon="download"
-            label={t('settings.exportData')}
-            value={exporting ? t('settings.exportLoading') : undefined}
-            chevron={!exporting}
-            onPress={exporting ? undefined : handleExport}
-          />
         </RowGroup>
 
         <ThemedText themeColor="textSecondary" type="small" style={styles.version}>
@@ -308,6 +360,15 @@ export function SettingsScreen({
         {/* Zonă distructivă, separată vizual: ștergerea contului nu trebuie apăsată din greșeală. */}
         <View style={styles.dangerZone}>
           <RowGroup>
+            {/* 1.1 (6.4, GDPR art. 20). ListRow n-are loc de spinner: cât durează, textul din dreapta
+                arată „Se pregătește…” și rândul e dezactivat (fără onPress), ca la poziția de mai sus. */}
+            <ListRow
+              icon="download"
+              label={t('settings.exportData')}
+              value={exporting ? t('settings.exportLoading') : undefined}
+              chevron={!exporting}
+              onPress={exporting ? undefined : handleExport}
+            />
             <ListRow
               icon="delete-forever"
               label={t('settings.deleteAccount')}

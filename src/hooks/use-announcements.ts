@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import i18n from '@/i18n';
 import { translateDbError } from '@/lib/db-errors';
@@ -6,6 +6,7 @@ import { deletePhotos } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import type { Announcement, Application, Profile, PriceType, PublicUser } from '@/types/database';
 import { useAuth } from '@/hooks/use-auth';
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 
 export type AnnouncementWithMechanic = Announcement & {
   mechanic: PublicUser | null;
@@ -23,8 +24,10 @@ export function useMyAnnouncements() {
   const userId = session?.user.id;
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
+  const requestedRef = useRef(false);
 
   const refresh = useCallback(async () => {
+    requestedRef.current = true;
     // Fără sesiune încă (hidratare): nu lăsa `loading` blocat pe true —
     // pe iOS asta ținea insetul de RefreshControl inserat (gol sub antet).
     if (!userId) {
@@ -32,7 +35,7 @@ export function useMyAnnouncements() {
       return;
     }
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('announcements')
       .select('*')
       // „Ale mele" se cere EXPLICIT, nu se deduce din RLS: pentru admin (modul
@@ -44,9 +47,11 @@ export function useMyAnnouncements() {
       .neq('status', 'draft')
       .order('created_at', { ascending: false })
       .limit(200);
-    setAnnouncements((data as Announcement[]) ?? []);
+    if (!error) setAnnouncements((data as Announcement[]) ?? []);
     setLoading(false);
   }, [userId]);
+
+  useReconnectRefresh(() => (requestedRef.current ? refresh() : undefined));
 
   return { announcements, loading, refresh };
 }
@@ -481,8 +486,10 @@ export function useMyApplications() {
   const userId = session?.user.id;
   const [applications, setApplications] = useState<ApplicationWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
+  const requestedRef = useRef(false);
 
   const refresh = useCallback(async () => {
+    requestedRef.current = true;
     // Fără sesiune încă (hidratare): nu lăsa `loading` blocat pe true —
     // pe iOS asta ținea insetul de RefreshControl inserat (gol sub antet).
     if (!userId) {
@@ -490,7 +497,7 @@ export function useMyApplications() {
       return;
     }
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('applications')
       .select(
         `*, announcement:announcements!announcement_id(
@@ -502,10 +509,14 @@ export function useMyApplications() {
       .eq('mechanic_id', userId)
       .order('created_at', { ascending: false })
       .limit(200);
-    const all = (data as ApplicationWithDetails[] | null) ?? [];
-    setApplications(all.filter((a) => a.announcement != null));
+    if (!error) {
+      const all = (data as unknown as ApplicationWithDetails[] | null) ?? [];
+      setApplications(all.filter((a) => a.announcement != null));
+    }
     setLoading(false);
   }, [userId]);
+
+  useReconnectRefresh(() => (requestedRef.current ? refresh() : undefined));
 
   return { applications, loading, refresh };
 }
@@ -516,7 +527,7 @@ export function useApplication(id: string) {
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('applications')
       .select(
         `*, announcement:announcements!announcement_id(
@@ -527,11 +538,13 @@ export function useApplication(id: string) {
       )
       .eq('id', id)
       .single();
-    setApplication((data as ApplicationWithDetails | null) ?? null);
+    if (!error || error.code === 'PGRST116') setApplication((data as ApplicationWithDetails | null) ?? null);
     setLoading(false);
   }, [id]);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  useReconnectRefresh(refresh);
 
   return { application, loading, refresh };
 }

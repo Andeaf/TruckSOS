@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import { translateDbError } from '@/lib/db-errors';
 import { supabase } from '@/lib/supabase';
 import type { Announcement } from '@/types/database';
@@ -21,7 +22,7 @@ export function useHistory(driverId: string | undefined) {
   const refresh = useCallback(async () => {
     if (!driverId) return;
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('announcements')
       .select('*, mechanic:profiles!mechanic_id(id, full_name, avatar_path)')
       .eq('driver_id', driverId)
@@ -30,11 +31,13 @@ export function useHistory(driverId: string | undefined) {
       .neq('status', 'draft')
       .order('created_at', { ascending: false })
       .limit(200);
-    setItems((data as HistoryAnnouncement[] | null) ?? []);
+    if (!error) setItems((data as HistoryAnnouncement[] | null) ?? []);
     setLoading(false);
   }, [driverId]);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  useReconnectRefresh(refresh);
 
   return { items, loading, refresh };
 }

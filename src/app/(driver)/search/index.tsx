@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +30,8 @@ type IdleRow =
   | { key: string; kind: 'allHeader' };
 
 export default function DriverSearchScreen() {
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
@@ -110,6 +113,7 @@ export default function DriverSearchScreen() {
       {!queryActive ? (
         idleRows.length > 0 ? (
           <FlatList
+            ref={listRef}
             data={idleRows}
             keyExtractor={(item) => item.key}
             contentContainerStyle={styles.list}
@@ -158,6 +162,7 @@ export default function DriverSearchScreen() {
         </View>
       ) : (
         <FlatList
+          ref={listRef}
           data={results}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}

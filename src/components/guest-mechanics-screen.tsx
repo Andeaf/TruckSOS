@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
@@ -25,6 +26,8 @@ const DEBOUNCE_MS = 300;
  * (AsyncStorage, B2) și se mută în cont la primul login (D5).
  */
 export function GuestMechanicsScreen() {
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
   const { t } = useTranslation();
   const theme = useTheme();
   const { requireAccount } = useAccountGate();
@@ -100,6 +103,7 @@ export function GuestMechanicsScreen() {
         </View>
       ) : (
         <FlatList
+          ref={listRef}
           data={mechanics}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}

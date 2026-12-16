@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import { translateDbError } from '@/lib/db-errors';
 import { supabase } from '@/lib/supabase';
 import type { Truck } from '@/types/database';
@@ -14,17 +15,19 @@ export function useSavedTrucks(enabled = true) {
   // de citiri ale camioanelor cât ecranul era deschis (~38 % din toate cererile REST ale aplicației).
   const load = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('trucks')
       .select('*')
       .order('created_at', { ascending: true })
       .limit(50);
-    setTrucks(data ?? []);
+    if (!error) setTrucks(data ?? []);
     setLoading(false);
   }, []);
 
   // `enabled=false` (1.1, oaspeți): fără cerere — anon nu are drepturi pe `trucks`.
   useEffect(() => { if (enabled) void load(); }, [enabled, load]);
+
+  useReconnectRefresh(load, { enabled });
 
   return { trucks, loading, refresh: load };
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AnnouncementWithDriver } from '@/hooks/use-announcements';
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import {
   MARKET_PAGE_SIZE,
   type MarketFeedFilters,
@@ -148,8 +149,10 @@ export function useGuestOpenAnnouncements() {
   const [announcements, setAnnouncements] = useState<AnnouncementWithDriver[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<GuestDataError | null>(null);
+  const requestedRef = useRef(false);
 
   const refresh = useCallback(async () => {
+    requestedRef.current = true;
     setLoading(true);
     const result = await fetchGuestOpenAnnouncements();
     // Pe eroare păstrăm lista veche (rețea slabă): un refresh picat nu golește ecranul.
@@ -157,6 +160,8 @@ export function useGuestOpenAnnouncements() {
     setError(result.error);
     setLoading(false);
   }, []);
+
+  useReconnectRefresh(() => (requestedRef.current ? refresh() : undefined));
 
   return { announcements, loading, error, refresh };
 }
@@ -399,6 +404,10 @@ export function useGuestMarketListings(_userId: string | undefined, filters: Mar
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useReconnectRefresh(() =>
+    listingsRef.current.length <= MARKET_PAGE_SIZE ? refresh() : undefined,
+  );
 
   return { listings, covers, loading, loadingMore, hasMore, refresh, loadMore };
 }

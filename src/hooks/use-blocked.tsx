@@ -4,6 +4,7 @@ import i18n from '@/i18n';
 import { translateDbError } from '@/lib/db-errors';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/use-auth';
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 
 /**
  * Blocările PROPRII ale utilizatorului (Faza 18). Sursa de adevăr e tabelul
@@ -45,18 +46,20 @@ export function BlockedProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('blocked_users')
       .select('blocked_id, created_at')
       .order('created_at', { ascending: false })
       .limit(500);
-    setRows((data as unknown as BlockedRow[]) ?? []);
+    if (!error) setRows((data as unknown as BlockedRow[]) ?? []);
     setLoading(false);
   }, [userId]);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useReconnectRefresh(refresh);
 
   const block = useCallback(async (targetId: string): Promise<string | null> => {
     const { error } = await supabase.rpc('block_user', { p_target: targetId } as never);

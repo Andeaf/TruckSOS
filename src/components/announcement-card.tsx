@@ -50,6 +50,7 @@ export function AnnouncementCard({ announcement, onPress, driverName, compact = 
   const theme = useTheme();
   const { t } = useTranslation();
   const promptVisible = resolvePrompt !== undefined && !selectionMode;
+  const hasLocation = !!announcement.location?.trim();
   // 6 oct: același formator ca restul listelor (copia locală de aici rămăsese în urmă).
   const timeAgo = useTimeAgo();
 
@@ -58,10 +59,14 @@ export function AnnouncementCard({ announcement, onPress, driverName, compact = 
       <Pressable onPress={onPress} style={({ pressed }) => pressed && styles.pressed}>
         <ThemedView type="backgroundElement" style={styles.compactCard}>
           <View style={styles.compactMain}>
-            <MaterialIcons name="location-on" size={13} color={theme.textSecondary} />
-            <ThemedText type="small" numberOfLines={1} style={styles.compactLocation}>
-              {announcement.location}
-            </ThemedText>
+            {hasLocation ? (
+              <>
+                <MaterialIcons name="location-on" size={13} color={theme.textSecondary} />
+                <ThemedText type="small" numberOfLines={1} style={styles.compactLocation}>
+                  {announcement.location}
+                </ThemedText>
+              </>
+            ) : null}
           </View>
           <View style={styles.compactRight}>
             {distanceKm === null ? (
@@ -106,10 +111,14 @@ export function AnnouncementCard({ announcement, onPress, driverName, compact = 
           <View style={styles.cardContent}>
             <View style={styles.header}>
               <View style={styles.locationRow}>
-                <MaterialIcons name="location-pin" size={16} color={theme.brand} />
-                <ThemedText type="smallBold" style={styles.location} numberOfLines={1}>
-                  {announcement.location}
-                </ThemedText>
+                {hasLocation ? (
+                  <>
+                    <MaterialIcons name="location-pin" size={16} color={theme.brand} />
+                    <ThemedText type="smallBold" style={styles.location} numberOfLines={1}>
+                      {announcement.location}
+                    </ThemedText>
+                  </>
+                ) : null}
               </View>
               {rejectedByUser ? (
                 <View style={styles.rejectedBadge}>

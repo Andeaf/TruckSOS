@@ -435,7 +435,7 @@ export default function MechanicMapScreenWeb({ guest = false }: { guest?: boolea
 
         {/* box-none: bula „fără locație" primește click-uri, restul zonei lasă harta. */}
         <View style={styles.banners} pointerEvents="box-none">
-          {missingCount > 0 ? (
+          {missingCount > 0 && !guest ? (
             <Pressable
               onPress={openMissing}
               accessibilityRole="button"

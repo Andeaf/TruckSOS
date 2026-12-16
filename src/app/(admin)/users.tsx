@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +42,8 @@ import { isValidPhone, isValidVat, normalizePhone, normalizeVat } from '@/lib/pr
 const LOCALE_MAP: Record<string, string> = { ro: 'ro-RO', en: 'en-GB', de: 'de-DE' };
 
 export default function AdminUsers() {
+  const listRef = useRef<FlatList>(null);
+  useScrollToTop(listRef);
   const { t } = useTranslation();
   const theme = useTheme();
   // Design 10d: pe web lat — titlu + căutare constrânsă pe același rând și
@@ -134,6 +137,7 @@ export default function AdminUsers() {
       )}
 
       <FlatList
+        ref={listRef}
         data={results}
         keyExtractor={(u) => u.id}
         refreshing={pullRefreshing}

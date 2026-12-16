@@ -834,6 +834,7 @@
   },
   "common": {
     "exitTitle": "App beenden?",
+    "offlineBanner": "Du bist offline. Die Daten werden aktualisiert, sobald du wieder online bist.",
     "exitMessage": "Möchtest du TruckSOS wirklich verlassen?",
     "exitConfirm": "Beenden",
     "requiredNote": "Mit * markierte Felder sind Pflichtfelder",
@@ -1098,6 +1099,7 @@
     },
     "notifications": "Benachrichtigungen",
     "pushEnabled": "Push-Benachrichtigungen",
+    "pushBlockedBySystem": "Benachrichtigungen sind in den Telefoneinstellungen deaktiviert",
     "marketPushEnabled": "Neue Anzeigen im Markt",
     "mentionPushLabel": "Erwähnungen und Antworten",
     "mentionPushHint": "Du wirst sofort benachrichtigt, wenn dir jemand im Kanal antwortet oder dich erwähnt – auch wenn die Kanal-Benachrichtigungen pausieren.",

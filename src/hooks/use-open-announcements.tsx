@@ -12,6 +12,7 @@ import {
 import { approxCoordinate, useAdminMechanicMask } from '@/hooks/use-admin-mask';
 import { fetchOpenAnnouncementsNear, type OpenAnnouncementNear } from '@/hooks/use-announcements';
 import { useAuth } from '@/hooks/use-auth';
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import { useRadiusFilter } from '@/hooks/use-radius-filter';
 
 /**
@@ -218,6 +219,10 @@ export function OpenAnnouncementsProvider({ children }: { children: ReactNode })
     targetCountRef.current = Math.min(Math.max(next.length, PAGE_SIZE), MAX_REFRESH_ROWS);
     setAnnouncements(next);
   }, []);
+
+  useReconnectRefresh(() => {
+    if (activatedRef.current) void refresh({ force: true });
+  });
 
   // Rază / poziție / cont schimbate → cache invalid. Fără cont: golim tot (deconectare).
   useEffect(() => {

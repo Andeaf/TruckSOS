@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import { translateDbError } from '@/lib/db-errors';
 import { supabase } from '@/lib/supabase';
 import type { Rating } from '@/types/database';
@@ -39,21 +40,30 @@ export async function upsertRating(
 export function useMyRatingFor(mechanicId: string | undefined, driverId: string | undefined) {
   const [rating, setRating] = useState<Rating | null>(null);
   const [loading, setLoading] = useState(true);
+  const loadedKeyRef = useRef('');
 
   const refresh = useCallback(async () => {
     if (!mechanicId || !driverId) { setRating(null); setLoading(false); return; }
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('ratings')
       .select('*')
       .eq('mechanic_id', mechanicId)
       .eq('driver_id', driverId)
       .maybeSingle();
-    setRating((data as unknown as Rating) ?? null);
+    const key = `${mechanicId}|${driverId}`;
+    if (!error) {
+      setRating((data as unknown as Rating) ?? null);
+      loadedKeyRef.current = key;
+    } else if (loadedKeyRef.current !== key) {
+      setRating(null);
+    }
     setLoading(false);
   }, [mechanicId, driverId]);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  useReconnectRefresh(refresh);
 
   return { rating, loading, refresh };
 }
@@ -62,21 +72,29 @@ export function useMyRatingFor(mechanicId: string | undefined, driverId: string 
 export function useMechanicReviews(mechanicId: string | undefined) {
   const [reviews, setReviews] = useState<PublicReview[]>([]);
   const [loading, setLoading] = useState(true);
+  const loadedKeyRef = useRef('');
 
   const refresh = useCallback(async () => {
     if (!mechanicId) { setReviews([]); setLoading(false); return; }
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('ratings')
       .select('id, stars, comment, created_at')
       .eq('mechanic_id', mechanicId)
       .order('created_at', { ascending: false })
       .limit(100);
-    setReviews((data as unknown as PublicReview[]) ?? []);
+    if (!error) {
+      setReviews((data as unknown as PublicReview[]) ?? []);
+      loadedKeyRef.current = mechanicId;
+    } else if (loadedKeyRef.current !== mechanicId) {
+      setReviews([]);
+    }
     setLoading(false);
   }, [mechanicId]);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  useReconnectRefresh(refresh);
 
   return { reviews, loading, refresh };
 }
@@ -87,6 +105,9 @@ export function useMechanicReviews(mechanicId: string | undefined) {
  */
 export function useCanRate(mechanicId: string | undefined, driverId: string | undefined) {
   const [canRate, setCanRate] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => setReloadKey((n) => n + 1), []);
+  useReconnectRefresh(reload, { foreground: false });
 
   useEffect(() => {
     let active = true;
@@ -98,10 +119,10 @@ export function useCanRate(mechanicId: string | undefined, driverId: string | un
       .eq('driver_id', driverId)
       .eq('mechanic_id', mechanicId)
       .eq('status', 'resolved')
-      .then(({ count }) => { if (active) setCanRate((count ?? 0) > 0); });
+      .then(({ count, error }) => { if (active && !error) setCanRate((count ?? 0) > 0); });
 
     return () => { active = false; };
-  }, [mechanicId, driverId]);
+  }, [mechanicId, driverId, reloadKey]);
 
   return canRate;
 }

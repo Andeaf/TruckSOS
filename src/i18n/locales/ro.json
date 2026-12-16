@@ -736,6 +736,7 @@
   },
   "common": {
     "exitTitle": "Închizi aplicația?",
+    "offlineBanner": "Ești offline. Datele se actualizează când revine internetul.",
     "exitMessage": "Sigur vrei să ieși din TruckSOS?",
     "exitConfirm": "Ieși",
     "requiredNote": "Câmpurile marcate cu * sunt obligatorii",
@@ -1101,6 +1102,7 @@
     },
     "notifications": "Notificări",
     "pushEnabled": "Notificări push",
+    "pushBlockedBySystem": "Notificările sunt oprite din setările telefonului",
     "marketPushEnabled": "Anunțuri noi pe Market",
     "mentionPushLabel": "Mențiuni și răspunsuri",
     "mentionPushHint": "Primești notificare imediat când cineva îți răspunde sau te menționează în canal, chiar dacă notificările canalului sunt în pauză.",

@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/use-auth';
 import { useBlocked } from '@/hooks/use-blocked';
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import type { MechanicSearchResult } from '@/hooks/use-mechanic-search';
 
 /**
@@ -21,21 +22,29 @@ export function useFavorites() {
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [favorites, setFavorites] = useState<MechanicSearchResult[]>([]);
   const [loading, setLoading] = useState(true);
+  const requestedRef = useRef(false);
 
   const refresh = useCallback(async () => {
+    requestedRef.current = true;
     if (!session) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('favorite_mechanics')
       .select(
         'mechanic_id, mechanic:profiles!mechanic_id(id, full_name, specialization, activity_zone, rating_avg, rating_count, avatar_path)'
       )
       .order('created_at', { ascending: false })
       .limit(200);
+    if (error) {
+      setLoading(false);
+      return;
+    }
     const rows = (data as unknown as FavoriteRow[]) ?? [];
     setFavoriteIds(new Set(rows.map((r) => r.mechanic_id)));
     setFavorites(rows.map((r) => r.mechanic).filter((m): m is MechanicSearchResult => m != null));
     setLoading(false);
   }, [session]);
+
+  useReconnectRefresh(() => (requestedRef.current ? refresh() : undefined));
 
   const toggleFavorite = useCallback(
     async (mechanicId: string) => {

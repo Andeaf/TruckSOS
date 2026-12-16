@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useScrollToTop } from '@react-navigation/native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -10,6 +11,7 @@ import { Avatar } from '@/components/avatar';
 import { ChannelSettingsSheet } from '@/components/channel-settings-sheet';
 import { EmptyState } from '@/components/empty-state';
 import { HeaderText, ScreenHeader } from '@/components/screen-header';
+import { CountBadge } from '@/components/ui/count-badge';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { ThemedText } from '@/components/themed-text';
@@ -24,7 +26,7 @@ import { useCancelOnBack } from '@/hooks/use-cancel-on-back';
 import { conversationActivityAt, useConversations, deleteConversations, otherParticipant, startDirectConversation, useUnreadCounts, type ChatParticipant, type ConversationWithDetails } from '@/hooks/use-chat';
 import { useChannels, useChannelUnreadCount } from '@/hooks/use-channel-chat';
 import { useSignedUrls } from '@/hooks/use-signed-urls';
-import { useTimeAgo } from '@/hooks/use-time-ago';
+import { useMinuteTick, useTimeAgo } from '@/hooks/use-time-ago';
 import { formatBadge } from '@/lib/badge';
 import { displayName } from '@/lib/display-name';
 import { matchesSearch } from '@/lib/search';
@@ -64,13 +66,7 @@ function ChannelCard({
           </View>
           {/* Bulina stă în rândul cardului, nu lângă nume: centrată vertical,
               aliniată cu rotița (feedback user, 10 aug). */}
-          {unreadCount > 0 ? (
-            <View style={styles.unreadBadge}>
-              <ThemedText style={styles.unreadText}>
-                {formatBadge(unreadCount)}
-              </ThemedText>
-            </View>
-          ) : null}
+          {unreadCount > 0 ? <CountBadge value={formatBadge(unreadCount)} /> : null}
           <Pressable
             accessibilityRole="button"
             onPress={onOpenSettings}
@@ -132,11 +128,7 @@ function ConversationCard({
               </ThemedText>
               <View style={styles.timeRow}>
                 {unreadCount > 0 && !selectionMode ? (
-                  <View style={styles.unreadBadge}>
-                    <ThemedText style={styles.unreadText}>
-                      {formatBadge(unreadCount)}
-                    </ThemedText>
-                  </View>
+                  <CountBadge value={formatBadge(unreadCount)} />
                 ) : null}
                 <ThemedText themeColor="textSecondary" type="small" style={styles.time}>
                   {timeAgo(conversationActivityAt(item))}
@@ -184,8 +176,11 @@ export default function MechanicConversationsScreen() {
   const { session } = useAuth();
   const { t } = useTranslation();
   const theme = useTheme();
-  const { conversations, loading, refresh } = useConversations(session?.user.id);
-  const { counts: unreadCounts, refresh: refreshCounts } = useUnreadCounts(session?.user.id);
+  const { conversations, loading, refresh, liveUpdates } = useConversations(session?.user.id);
+  const { counts: unreadCounts, refresh: refreshCounts } = useUnreadCounts(session?.user.id, liveUpdates);
+  const listRef = useRef<FlatList<ConversationWithDetails>>(null);
+  useScrollToTop(listRef);
+  const minuteTick = useMinuteTick();
   const { channels, refresh: refreshChannels } = useChannels();
   const router = useRouter();
   const scheme = useResolvedScheme();
@@ -361,7 +356,9 @@ export default function MechanicConversationsScreen() {
       ) : null}
 
       <FlatList
+        ref={listRef}
         data={visible}
+        extraData={minuteTick}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
@@ -529,16 +526,6 @@ const styles = StyleSheet.create({
   },
   name: { flex: 1 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
-  unreadBadge: {
-    backgroundColor: '#ef4444',
-    borderRadius: Radius.circle,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  unreadText: { color: '#fff', fontSize: 11, fontWeight: '700', lineHeight: 16, includeFontPadding: false },
   locationRow: { flexDirection: 'row', alignItems: 'center', gap: 3, flex: 1 },
   location: { flex: 1 },
   time: { flexShrink: 0 },

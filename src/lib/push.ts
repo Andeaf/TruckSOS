@@ -3,6 +3,11 @@ import * as Device from 'expo-device';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { AppState, Platform } from 'react-native';
 
+import {
+  isNotificationPermissionGranted,
+  toPermissionSnapshot,
+  type PermissionSnapshot,
+} from '@/lib/notification-permission';
 import { supabase } from '@/lib/supabase';
 
 /** Ultimul token Expo revendicat de pe instalarea asta (14 sept): dacă Expo ne dă
@@ -164,7 +169,7 @@ export async function clearPushPermissionAskedAt(userId: string): Promise<void> 
   }
 }
 
-/** Userul a refuzat permisiunea în rularea asta → nu mai insistăm la fiecare foreground. */
+/** Userul a refuzat permisiunea în rularea asta → cererea directă (getPushPermissionState) nu mai insistă. */
 let permissionRefused = false;
 
 /**
@@ -179,10 +184,25 @@ export async function getPushPermissionState(): Promise<PushPermissionState> {
   if (!pushAvailable()) return 'unavailable';
   try {
     const perm = await getNotifications().getPermissionsAsync();
-    if (perm.granted) return 'granted';
-    return perm.canAskAgain && !permissionRefused ? 'askable' : 'blocked';
+    const snapshot = toPermissionSnapshot(perm);
+    if (isNotificationPermissionGranted(snapshot)) {
+      permissionRefused = false;
+      return 'granted';
+    }
+    return snapshot.canAskAgain && !permissionRefused ? 'askable' : 'blocked';
   } catch {
     return 'unavailable';
+  }
+}
+
+export async function getNotificationPermissionSnapshot(): Promise<PermissionSnapshot | null> {
+  if (!pushAvailable()) return null;
+  try {
+    const snapshot = toPermissionSnapshot(await getNotifications().getPermissionsAsync());
+    if (isNotificationPermissionGranted(snapshot)) permissionRefused = false;
+    return snapshot;
+  } catch {
+    return null;
   }
 }
 
@@ -215,7 +235,7 @@ export async function registerPushToken(
   userId: string,
   options: { prompt: boolean }
 ): Promise<string | null> {
-  if (!pushAvailable() || permissionRefused) return null;
+  if (!pushAvailable()) return null;
 
   try {
     const Notifications = getNotifications();
@@ -230,17 +250,20 @@ export async function registerPushToken(
       });
     }
 
-    const existing = await Notifications.getPermissionsAsync();
+    const existing = toPermissionSnapshot(await Notifications.getPermissionsAsync());
+    const alreadyGranted = isNotificationPermissionGranted(existing);
     // Fără gest explicit nu cerem nimic și NU marcăm refuzul: comutatorul sau cererea
     // directă (use-push-permission-request) trebuie să poată afișa dialogul mai târziu, în aceeași rulare.
-    if (!existing.granted && !options.prompt) return null;
+    if (!alreadyGranted && !options.prompt) return null;
     const granted =
-      existing.granted ||
-      (await Notifications.requestPermissionsAsync()).granted;
+      alreadyGranted ||
+      isNotificationPermissionGranted(
+        toPermissionSnapshot(await Notifications.requestPermissionsAsync())
+      );
+    if (granted) permissionRefused = false;
     if (!granted) {
-      // Refuzul e persistent (iOS nici nu mai afișează dialogul a doua oară), iar de
-      // pe 2 sept încercarea se reia la fiecare revenire în prim-plan — memorăm, ca
-      // să nu mai batem la ușă degeaba tot restul sesiunii.
+      // Refuzul e persistent (iOS nici nu mai afișează dialogul a doua oară) — memorăm,
+      // ca cererea directă să nu mai bată la ușă degeaba tot restul sesiunii.
       permissionRefused = true;
       return null;
     }

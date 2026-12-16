@@ -16,9 +16,13 @@ import { TabIcon } from '@/components/ui/tab-icon';
 import { useMarketBadge } from '@/hooks/use-market-badge';
 import { formatBadge } from '@/lib/badge';
 import { CONVERSATIONS_LIST_TARGET } from '@/lib/cancel-on-back';
+import { useTabPress } from '@/hooks/use-tab-press';
+
+const HIDDEN_TABS = ['profile', 'mechanic-profile', 'public-profile', 'history'] as const;
 
 export default function DriverLayout() {
   const theme = useTheme();
+  const tabPress = useTabPress(HIDDEN_TABS);
   const { t } = useTranslation();
   const { session } = useAuth();
   const { counts: unreadCounts } = useUnreadCounts(session?.user.id);
@@ -54,6 +58,7 @@ export default function DriverLayout() {
       backBehavior="initialRoute"
       initialRouteName="announcements"
       tabBar={(props) => <AppTabBar {...props} />}
+      screenListeners={tabPress.screenListeners}
       screenOptions={{
         headerShown: false,
         tabBarPosition: wide ? 'left' : 'bottom',
@@ -76,27 +81,28 @@ export default function DriverLayout() {
           tabBarLabel: tabLabel(t('driver.tabs.announcements'), tabFontSize),
           tabBarIcon: ({ color, size }) => <TabIcon name="list" size={size} color={color} />,
         }}
-        listeners={{ tabPress: () => refreshMarket() }}
+        listeners={tabPress.listenersFor('announcements', { onPress: refreshMarket })}
       />
       <Tabs.Screen
         name="conversations"
         options={{
           title: t('driver.tabs.conversations'),
           tabBarLabel: tabLabel(t('driver.tabs.conversations'), tabFontSize),
-          tabBarBadge: totalUnread > 0 ? formatBadge(totalUnread) : undefined,
           tabBarIcon: ({ color, size }) => (
-            <TabIcon name="message-circle" size={size} color={color} />
+            <TabIcon
+              name="message-circle"
+              size={size}
+              color={color}
+              badge={totalUnread > 0 ? formatBadge(totalUnread) : undefined}
+            />
           ),
         }}
-        listeners={({ navigation }) => ({
+        listeners={tabPress.listenersFor('conversations', {
           // Tap pe tab-ul Chat → mereu lista de conversații, nu un chat rămas deschis
-          tabPress: (e) => {
-            e.preventDefault();
-            // `pop`: scoate din stivă chatul / canalul deschis, nu pune o listă nouă peste el
-            // (altfel Back-ul din listă ducea înapoi în canal — bug-ul din 10 dec 2026).
-            navigation.navigate('conversations', CONVERSATIONS_LIST_TARGET);
-            refreshMarket();
-          },
+          // `pop`: scoate din stivă chatul / canalul deschis, nu pune o listă nouă peste el
+          // (altfel Back-ul din listă ducea înapoi în canal — bug-ul din 10 dec 2026).
+          chatListTarget: CONVERSATIONS_LIST_TARGET,
+          onPress: refreshMarket,
         })}
       />
       <Tabs.Screen
@@ -106,7 +112,7 @@ export default function DriverLayout() {
           tabBarLabel: tabLabel(t('search.tabTitle'), tabFontSize),
           tabBarIcon: ({ color, size }) => <TabIcon name="search" size={size} color={color} />,
         }}
-        listeners={{ tabPress: () => refreshMarket() }}
+        listeners={tabPress.listenersFor('search', { onPress: refreshMarket })}
       />
       {/* Faza 19: Market ia locul Profilului în bară (strict — restul ordinii neatins). */}
       <Tabs.Screen
@@ -118,10 +124,10 @@ export default function DriverLayout() {
             <TabIcon name="shopping-bag" size={size} color={color} dot={marketNew} />
           ),
         }}
-        listeners={{
+        listeners={tabPress.listenersFor('market', {
           // Deschiderea Marketului = „văzut": stinge bulina (scrie market_last_seen).
-          tabPress: () => markMarketSeen(),
-        }}
+          onPress: markMarketSeen,
+        })}
       />
       {/* Profilul se deschide din butonul-avatar al antetului (ScreenHeader.profileButton). */}
       <Tabs.Screen name="profile" options={{ href: null }} />
