@@ -37,6 +37,7 @@ export function SocialSignIn({ origin }: SocialSignInProps) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState<'google' | 'apple' | null>(null);
   const [error, setError] = useState('');
+  const [detail, setDetail] = useState('');
   const [appleReady, setAppleReady] = useState(false);
   const googleReady = googleSignInAvailable();
 
@@ -56,10 +57,14 @@ export function SocialSignIn({ origin }: SocialSignInProps) {
     if (busy) return;
     setBusy(provider);
     setError('');
+    setDetail('');
     // ÎNAINTE de furnizor: pe web Google pleacă prin redirect, deci trebuie să fie deja salvat.
     await setAuthEntry(origin === 'register' ? 'signup' : 'login-social');
     const result = provider === 'google' ? await signInWithGoogle() : await signInWithApple();
-    if (result.error) setError(result.error);
+    if (result.error) {
+      setError(result.error);
+      setDetail(result.detail ?? '');
+    }
     // Pe web, Google pleacă prin redirect: lăsăm spinner-ul până pleacă pagina.
     if (!(provider === 'google' && Platform.OS === 'web' && !result.error)) setBusy(null);
   }
@@ -113,6 +118,11 @@ export function SocialSignIn({ origin }: SocialSignInProps) {
       ) : null}
 
       {error ? <ThemedText style={styles.error}>{error}</ThemedText> : null}
+      {detail ? (
+        <ThemedText themeColor="textTertiary" type="small" style={styles.detail} selectable>
+          {t('auth.social.technicalDetail', { detail })}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }
@@ -145,4 +155,5 @@ const styles = StyleSheet.create({
   },
   dimmed: { opacity: 0.55 },
   error: { color: '#ef4444', textAlign: 'center', fontSize: 14 },
+  detail: { textAlign: 'center' },
 });

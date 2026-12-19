@@ -39,6 +39,12 @@ export interface SocialResult {
   error: string | null;
   /** Userul a închis fereastra furnizorului — nu e eroare, nu afișăm nimic. */
   cancelled?: boolean;
+  /**
+   * Textul brut al erorii de la server, când `error` e mesajul generic (19 dec 2026). UI-ul îl
+   * arată mic, sub mesaj, ca omul să-l poată trimite la suport: înainte de login nu există
+   * sesiune, deci `report_client_error` nu e disponibil aici.
+   */
+  detail?: string;
 }
 
 interface GoogleSignInExtra {
@@ -126,10 +132,24 @@ function getGoogle(): GoogleModule {
   return googleModule;
 }
 
-function translateSocialError(error: AuthError): string {
-  // Codurile cunoscute (email deja folosit cu parolă, furnizor dezactivat…) sunt traduse;
-  // restul cad pe mesajul brut, ca să nu ascundem cauza (convenția din auth-errors.ts).
-  return translateAuthError(error) ?? i18n.t('auth.social.errorGeneric');
+const PROVIDER_LABEL: Record<SocialProvider, string> = { google: 'Google', apple: 'Apple' };
+
+/**
+ * Codurile cunoscute (email deja folosit cu parolă, furnizor dezactivat, rețea…) sunt traduse.
+ * Restul NU mai ajung brute pe ecran (19 dec 2026: un utilizator a văzut „Passed nonce and nonce
+ * in id_token should either both exist or not." — fără nicio valoare pentru el): omul primește
+ * mesajul generic pe furnizor, iar textul brut pleacă în `detail` (afișat mic, pentru suport) și
+ * în consolă, ca să nu pierdem cauza.
+ */
+function socialFailure(provider: SocialProvider, error: AuthError): SocialResult {
+  const translated = translateAuthError(error);
+  if (translated !== null && translated !== error.message) return { error: translated };
+  console.warn(`[social] ${provider} signInWithIdToken a eșuat:`, error.code, error.message);
+  const detail = [error.code, error.message].filter(Boolean).join(' — ');
+  return {
+    error: i18n.t('auth.social.errorProvider', { provider: PROVIDER_LABEL[provider] }),
+    ...(detail ? { detail } : {}),
+  };
 }
 
 /** Google pe web: redirect OAuth; la întoarcere, `supabase.ts` preia sesiunea din URL. */
@@ -139,7 +159,7 @@ async function signInWithGoogleWeb(): Promise<SocialResult> {
     provider: 'google',
     options: origin ? { redirectTo: `${origin}/` } : undefined,
   });
-  if (error) return { error: translateSocialError(error) };
+  if (error) return socialFailure('google', error);
   // Browserul pleacă spre Google; ecranul rămâne în „loading” până la navigare.
   return { error: null };
 }
@@ -178,7 +198,7 @@ export async function signInWithGoogle(): Promise<SocialResult> {
     if (!idToken) return { error: i18n.t('auth.social.errorNoToken') };
 
     const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken });
-    if (error) return { error: translateSocialError(error) };
+    if (error) return socialFailure('google', error);
     return { error: null };
   } catch (e) {
     if (isErrorWithCode(e)) {
@@ -217,7 +237,7 @@ export async function signInWithApple(): Promise<SocialResult> {
       token: credential.identityToken,
       nonce: rawNonce,
     });
-    if (error) return { error: translateSocialError(error) };
+    if (error) return socialFailure('apple', error);
 
     // 1.1 (6.1): codul de autorizare Apple (valabil 5 min, o singură folosire) merge imediat la EF
     // `apple-link`, care îl schimbă pe un refresh token păstrat criptat pe server — la ștergerea
