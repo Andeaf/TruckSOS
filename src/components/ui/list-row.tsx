@@ -1,4 +1,4 @@
-import { Platform, Pressable, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { ThemedText } from '@/components/themed-text';
@@ -19,16 +19,8 @@ export interface ListRowProps {
   chevron?: boolean;
 }
 
-const VALUE_CHAR_WIDTH = 8;
-const VALUE_MIN_WIDTH = 48;
-
 export function ListRow({ icon, label, value, onPress, destructive, chevron = true }: ListRowProps) {
   const theme = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const valueLength = value?.length ?? 0;
-  const isEmail = value?.includes('@') ?? false;
-  const valueShrinks = isEmail || (Platform.OS === 'ios' && valueLength > 0);
-  const valueMinWidth = Math.min(valueLength * VALUE_CHAR_WIDTH, VALUE_MIN_WIDTH) * fontScale;
   const color = destructive ? '#ef4444' : theme.text;
 
   return (
@@ -38,16 +30,14 @@ export function ListRow({ icon, label, value, onPress, destructive, chevron = tr
       style={({ pressed }) => pressed && styles.pressed}>
       <ThemedView type="backgroundElement" style={styles.row}>
         <MaterialIcons name={icon} size={20} color={destructive ? '#ef4444' : theme.brand} />
-        <ThemedText style={[valueShrinks ? styles.labelBesideValue : styles.label, { color }]}>
-          {label}
-        </ThemedText>
+        <ThemedText style={[styles.label, { color }]}>{label}</ThemedText>
         {value ? (
           <ThemedText
             themeColor="textSecondary"
             type="small"
-            numberOfLines={valueShrinks ? 1 : undefined}
+            numberOfLines={1}
             ellipsizeMode="middle"
-            style={valueShrinks && [styles.shrinkingValue, { minWidth: valueMinWidth }]}>
+            style={styles.value}>
             {value}
           </ThemedText>
         ) : null}
@@ -109,8 +99,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.card,
   },
   label: { flex: 1, fontSize: 15 },
-  labelBesideValue: { flexShrink: 1, fontSize: 15 },
-  shrinkingValue: { flex: 1, marginLeft: -Spacing.two, textAlign: 'right' },
+  value: { flexShrink: 1, maxWidth: '55%', textAlign: 'right' },
   sectionLabel: { letterSpacing: 0.5, marginTop: Spacing.two },
   group: { gap: 2 },
   pressed: { opacity: 0.7 },
