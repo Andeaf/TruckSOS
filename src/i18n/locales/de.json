@@ -242,7 +242,9 @@
       "google": "Weiter mit Google",
       "errorGeneric": "Anmeldung fehlgeschlagen. Bitte versuche es erneut.",
       "errorPlayServices": "Google Play-Dienste sind auf diesem Telefon nicht verfügbar.",
-      "errorNoToken": "Wir haben keine Anmeldedaten vom Anbieter erhalten. Bitte versuche es erneut."
+      "errorNoToken": "Wir haben keine Anmeldedaten vom Anbieter erhalten. Bitte versuche es erneut.",
+      "errorProvider": "Die Anmeldung mit {{provider}} ist fehlgeschlagen. Versuche es erneut oder melde dich mit E-Mail und Passwort an.",
+      "technicalDetail": "Technisches Detail (für den Support): {{detail}}"
     },
     "hero": {
       "headline": "Hilfe unterwegs, in wenigen Minuten.",

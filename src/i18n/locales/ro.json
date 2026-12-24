@@ -242,7 +242,9 @@
       "google": "Continuă cu Google",
       "errorGeneric": "Conectarea nu a reușit. Încearcă din nou.",
       "errorPlayServices": "Serviciile Google Play nu sunt disponibile pe acest telefon.",
-      "errorNoToken": "Nu am primit datele de conectare de la furnizor. Încearcă din nou."
+      "errorNoToken": "Nu am primit datele de conectare de la furnizor. Încearcă din nou.",
+      "errorProvider": "Conectarea cu {{provider}} nu a reușit. Încearcă din nou sau intră cu email și parolă.",
+      "technicalDetail": "Detaliu tehnic (pentru suport): {{detail}}"
     },
     "hero": {
       "headline": "Ajutor pe traseu, în câteva minute.",

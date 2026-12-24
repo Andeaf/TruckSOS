@@ -242,7 +242,9 @@
       "google": "Continue with Google",
       "errorGeneric": "Sign-in failed. Please try again.",
       "errorPlayServices": "Google Play services are not available on this phone.",
-      "errorNoToken": "We did not receive sign-in data from the provider. Please try again."
+      "errorNoToken": "We did not receive sign-in data from the provider. Please try again.",
+      "errorProvider": "Sign-in with {{provider}} failed. Try again or sign in with email and password.",
+      "technicalDetail": "Technical detail (for support): {{detail}}"
     },
     "hero": {
       "headline": "Help on the road, in minutes.",
