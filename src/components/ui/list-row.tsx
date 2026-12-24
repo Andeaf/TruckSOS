@@ -32,7 +32,12 @@ export function ListRow({ icon, label, value, onPress, destructive, chevron = tr
         <MaterialIcons name={icon} size={20} color={destructive ? '#ef4444' : theme.brand} />
         <ThemedText style={[styles.label, { color }]}>{label}</ThemedText>
         {value ? (
-          <ThemedText themeColor="textSecondary" type="small">
+          <ThemedText
+            themeColor="textSecondary"
+            type="small"
+            numberOfLines={1}
+            ellipsizeMode="middle"
+            style={styles.value}>
             {value}
           </ThemedText>
         ) : null}
@@ -94,6 +99,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.card,
   },
   label: { flex: 1, fontSize: 15 },
+  value: { flexShrink: 1, maxWidth: '30%', textAlign: 'right' },
   sectionLabel: { letterSpacing: 0.5, marginTop: Spacing.two },
   group: { gap: 2 },
   pressed: { opacity: 0.7 },
