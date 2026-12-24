@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.card,
   },
   label: { flex: 1, fontSize: 15 },
-  value: { flexShrink: 1, maxWidth: '55%', textAlign: 'right' },
+  value: { flexShrink: 1, maxWidth: '30%', textAlign: 'right' },
   sectionLabel: { letterSpacing: 0.5, marginTop: Spacing.two },
   group: { gap: 2 },
   pressed: { opacity: 0.7 },
