@@ -112,7 +112,7 @@ export default function MechanicProfileScreen() {
       router.push({
         pathname: '/(driver)/conversations/[id]' as never,
         params: { id: conversationId },
-      });
+      }, { withAnchor: true });
     } else if (error === 'blocked_by_you') {
       promptBlockedByYou();
     }

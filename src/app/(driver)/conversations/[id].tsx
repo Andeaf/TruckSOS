@@ -265,7 +265,7 @@ export default function DriverChatScreen() {
       mentionCandidates={mentionCandidates}
       searchMentionUsers={searchMentionUsers}
       onPressListing={(lid) =>
-        router.push({ pathname: '/(driver)/market/[id]', params: { id: lid } } as never)
+        router.push({ pathname: '/(driver)/market/[id]', params: { id: lid } } as never, { withAnchor: true })
       }
       pendingListing={pendingListingInfo}
       onClearPendingListing={() => setPendingListing(null)}
@@ -274,7 +274,7 @@ export default function DriverChatScreen() {
       pendingAnnouncement={pendingAnnouncementInfo}
       onClearPendingAnnouncement={() => setPendingAnnouncement(null)}
       onPressAnnouncement={(aid) =>
-        router.push({ pathname: '/(driver)/announcements/[id]' as never, params: { id: aid } })
+        router.push({ pathname: '/(driver)/announcements/[id]' as never, params: { id: aid } }, { withAnchor: true })
       }
       onAttachListing={() => setMarketPickerOpen(true)}
       onAttachMechanic={() => setRecommendRole('mechanic')}

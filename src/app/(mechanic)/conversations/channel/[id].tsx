@@ -175,7 +175,7 @@ export default function MechanicChannelChatScreen() {
       mentionCandidates={mentionCandidates}
       searchMentionUsers={searchMentionUsers}
       onPressListing={(lid) =>
-        router.push({ pathname: '/(mechanic)/market/[id]', params: { id: lid } } as never)
+        router.push({ pathname: '/(mechanic)/market/[id]', params: { id: lid } } as never, { withAnchor: true })
       }
       pendingListing={pendingListingInfo}
       onClearPendingListing={() => setPendingListing(null)}

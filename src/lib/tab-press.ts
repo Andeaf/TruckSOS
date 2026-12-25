@@ -37,6 +37,7 @@ export interface TabNavigationLike {
     routes: readonly {
       key: string;
       name: string;
+      params?: object;
       state?: { key?: string; index?: number; routes?: readonly { name?: string }[] };
     }[];
   };
@@ -50,6 +51,11 @@ export function topRouteName(
   const routes = nested?.routes;
   if (!routes || routes.length === 0) return undefined;
   return routes[nested?.index ?? routes.length - 1]?.name;
+}
+
+export function requestedScreen(params: object | undefined): string | undefined {
+  if (!params || !('screen' in params)) return undefined;
+  return typeof params.screen === 'string' ? params.screen : undefined;
 }
 
 export interface TabPressEvent {
@@ -80,7 +86,7 @@ export function handleTabPress(args: HandleTabPressArgs): TabPressAction {
   });
 
   if (chatListTarget) {
-    const top = topRouteName(route?.state);
+    const top = topRouteName(route?.state) ?? requestedScreen(route?.params);
     const atList = top === undefined || top === chatListTarget.screen;
     if (action !== 'scroll-to-top' || !atList) {
       event.preventDefault();

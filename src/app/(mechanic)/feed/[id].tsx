@@ -152,7 +152,7 @@ export default function MechanicAnnouncementDetailScreen() {
     router.push({
       pathname: '/(mechanic)/conversations/[id]' as never,
       params: { id: conversationId, announcementId: id },
-    });
+    }, { withAnchor: true });
   };
   const insets = useSafeAreaInsets();
   const adminMask = useAdminMechanicMask();
@@ -196,7 +196,7 @@ export default function MechanicAnnouncementDetailScreen() {
     router.push({
       pathname: '/(mechanic)/conversations/[id]' as never,
       params: { id: conversationId, announcementId: id },
-    });
+    }, { withAnchor: true });
   };
 
   const userId = session?.user.id;

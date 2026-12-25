@@ -79,7 +79,7 @@ export function ChannelSettingsSheet({
                 label={t('channelSettings.appSettings')}
                 onPress={() => {
                   onClose();
-                  router.push(`/(${role})/profile/settings` as never);
+                  router.push(`/(${role})/profile/settings` as never, { withAnchor: true });
                 }}
               />
             </RowGroup>

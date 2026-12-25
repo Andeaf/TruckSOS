@@ -216,7 +216,7 @@ export function AnnouncementDetailScreen({ role }: { role: 'driver' | 'mechanic'
     router.push({
       pathname: `${convBase}/[id]` as never,
       params: { id: conversationId, announcementId: id },
-    });
+    }, { withAnchor: true });
   };
   const [announcement, setAnnouncement] = useState<AnnouncementWithMechanic | null>(null);
   const [loading, setLoading] = useState(true);
@@ -292,7 +292,7 @@ export function AnnouncementDetailScreen({ role }: { role: 'driver' | 'mechanic'
       router.push({
         pathname: `${convBase}/[id]` as never,
         params: { id: conversationId },
-      });
+      }, { withAnchor: true });
     }
   }
 

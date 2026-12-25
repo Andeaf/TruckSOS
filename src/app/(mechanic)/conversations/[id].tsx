@@ -260,7 +260,7 @@ export default function MechanicChatScreen() {
       mentionCandidates={mentionCandidates}
       searchMentionUsers={searchMentionUsers}
       onPressListing={(lid) =>
-        router.push({ pathname: '/(mechanic)/market/[id]', params: { id: lid } } as never)
+        router.push({ pathname: '/(mechanic)/market/[id]', params: { id: lid } } as never, { withAnchor: true })
       }
       pendingListing={pendingListingInfo}
       onClearPendingListing={() => setPendingListing(null)}
@@ -269,7 +269,7 @@ export default function MechanicChatScreen() {
       pendingAnnouncement={pendingAnnouncementInfo}
       onClearPendingAnnouncement={() => setPendingAnnouncement(null)}
       onPressAnnouncement={(aid) =>
-        router.push({ pathname: '/(mechanic)/feed/[id]' as never, params: { id: aid } })
+        router.push({ pathname: '/(mechanic)/feed/[id]' as never, params: { id: aid } }, { withAnchor: true })
       }
       onAttachListing={() => setMarketPickerOpen(true)}
       onAttachMechanic={() => setRecommendRole('mechanic')}
