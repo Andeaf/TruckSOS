@@ -136,7 +136,7 @@ function RootLayoutNav() {
       const home = side === 'driver' ? '/(driver)/announcements' : '/(mechanic)/feed';
       const pending = takePendingLink();
       const target = pending ? resolvePendingLink(pending, side) : null;
-      router.replace((target ?? home) as never);
+      router.replace((target ?? home) as never, { withAnchor: true });
     }
   }, [
     session,
