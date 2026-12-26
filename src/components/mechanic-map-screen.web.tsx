@@ -484,7 +484,7 @@ export default function MechanicMapScreenWeb({ guest = false }: { guest?: boolea
               // 25 oct 2026: oaspetele nu vede detaliul anunțului; după cont revine pe el.
               guest
                 ? requireAccount('viewAnnouncement', `/(guest)/announcements/${selected.id}`)
-                : router.push({ pathname: '/(mechanic)/feed/[id]' as never, params: { id: selected.id } })
+                : router.push({ pathname: '/(mechanic)/feed/[id]' as never, params: { id: selected.id } }, { withAnchor: true })
             }
             style={({ pressed }) => [styles.cardWrapper, pressed && styles.pressed]}>
             <ThemedView type="backgroundElement" style={styles.card}>

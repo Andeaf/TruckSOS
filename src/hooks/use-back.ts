@@ -50,7 +50,7 @@ export function useBack(fallback: string, returnTo?: ReturnToConversation | null
         router.push({
           pathname: `/(${group})/conversations/${routeName}`,
           params: { id: conversationId },
-        } as never);
+        } as never, { withAnchor: true });
       }
       return;
     }

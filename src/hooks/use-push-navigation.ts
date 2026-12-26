@@ -100,16 +100,16 @@ export function usePushNavigation() {
                 ? '/(driver)/conversations/[id]'
                 : ('/(mechanic)/conversations/[id]' as never),
             params,
-          });
+          }, { withAnchor: true });
           break;
         case 'announcement':
-          router.navigate({ pathname: '/(driver)/announcements/[id]' as never, params });
+          router.navigate({ pathname: '/(driver)/announcements/[id]' as never, params }, { withAnchor: true });
           break;
         case 'feed':
-          router.navigate({ pathname: '/(mechanic)/feed/[id]' as never, params });
+          router.navigate({ pathname: '/(mechanic)/feed/[id]' as never, params }, { withAnchor: true });
           break;
         case 'application':
-          router.navigate({ pathname: '/(mechanic)/applications/[id]' as never, params });
+          router.navigate({ pathname: '/(mechanic)/applications/[id]' as never, params }, { withAnchor: true });
           break;
         // Anunț nou pe Market (8 sept): ruta există în ambele grupuri, deci
         // rămâne pe partea curentă — 'listing' cade pe ramura `chatSide` de mai sus.
@@ -120,7 +120,7 @@ export function usePushNavigation() {
                 ? '/(driver)/market/[id]'
                 : ('/(mechanic)/market/[id]' as never),
             params,
-          });
+          }, { withAnchor: true });
           break;
         // Notificările opt-in ale canalului global (5 aug). 1.1 (G): push-ul de
         // mențiune/reply aduce și `message_id` → canalul derulează la mesaj. Fără el
@@ -132,7 +132,7 @@ export function usePushNavigation() {
                 ? '/(driver)/conversations/channel/[id]'
                 : ('/(mechanic)/conversations/channel/[id]' as never),
             params: data.message_id ? { ...params, highlight: data.message_id } : params,
-          });
+          }, { withAnchor: true });
           break;
       }
     }

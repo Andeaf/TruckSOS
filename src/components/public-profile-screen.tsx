@@ -162,7 +162,7 @@ export function PublicProfileScreen({ role, guest = false }: { role?: Role; gues
       pathname:
         role === 'driver' ? '/(driver)/conversations/[id]' : '/(mechanic)/conversations/[id]',
       params: { id: conversationId },
-    } as never);
+    } as never, { withAnchor: true });
   }, [contacting, isBlocked, id, t, unblock, router, role]);
 
   // Partajarea contactului ÎN AFARA aplicației (7 sept): WhatsApp, Messenger, SMS… prin

@@ -274,5 +274,23 @@ describe('handleTabPress — routerele reale din React Navigation 7', () => {
       expect(event.preventDefault).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith('conversations', CONVERSATIONS_LIST_TARGET);
     });
+
+    it('focalizat în Chat cu stiva încă nepublicată, dar cu un canal cerut prin params: navigare la listă', () => {
+      const { holder, navigation } = setup({}, 'conversations');
+      holder.state = {
+        ...holder.state,
+        routes: holder.state.routes.map((r) =>
+          r.name === 'conversations'
+            ? { ...r, params: { screen: 'channel/[id]', params: { id: 'global' } } }
+            : r,
+        ),
+      };
+      const navigate = vi.spyOn(navigation, 'navigate');
+
+      const { event } = press(navigation, 'conversations', 'conversations', CONVERSATIONS_LIST_TARGET);
+
+      expect(event.preventDefault).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith('conversations', CONVERSATIONS_LIST_TARGET);
+    });
   });
 });

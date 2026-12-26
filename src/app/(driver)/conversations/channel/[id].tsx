@@ -180,7 +180,7 @@ export default function DriverChannelChatScreen() {
       mentionCandidates={mentionCandidates}
       searchMentionUsers={searchMentionUsers}
       onPressListing={(lid) =>
-        router.push({ pathname: '/(driver)/market/[id]', params: { id: lid } } as never)
+        router.push({ pathname: '/(driver)/market/[id]', params: { id: lid } } as never, { withAnchor: true })
       }
       pendingListing={pendingListingInfo}
       onClearPendingListing={() => setPendingListing(null)}

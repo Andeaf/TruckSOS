@@ -144,7 +144,7 @@ export function MarketDetailScreen({ role, guest = false }: MarketDetailScreenPr
       pathname:
         role === 'driver' ? '/(driver)/conversations/[id]' : '/(mechanic)/conversations/[id]',
       params: { id: conversationId, listingId: listing.id },
-    } as never);
+    } as never, { withAnchor: true });
   };
 
   async function handleContact() {
@@ -164,7 +164,7 @@ export function MarketDetailScreen({ role, guest = false }: MarketDetailScreenPr
     router.push({
       pathname: role === 'driver' ? '/(driver)/conversations/[id]' : '/(mechanic)/conversations/[id]',
       params: { id: conversationId, listingId: listing.id },
-    } as never);
+    } as never, { withAnchor: true });
   }
 
   function handleOpenSeller() {

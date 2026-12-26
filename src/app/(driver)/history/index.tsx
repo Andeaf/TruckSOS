@@ -243,7 +243,7 @@ export default function DriverHistoryScreen() {
               router.push({
                 pathname: '/(driver)/announcements/[id]' as never,
                 params: { id: item.id },
-              })
+              }, { withAnchor: true })
             }
             onLongPress={() => {
               setSelectionMode(true);

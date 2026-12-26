@@ -249,7 +249,7 @@ export default function ApplicationsScreen() {
               router.push({
                 pathname: '/(mechanic)/conversations/[id]' as never,
                 params: { id: conversationId },
-              })
+              }, { withAnchor: true })
             }
             onWithdraw={handleWithdraw}
             onDismiss={handleDismiss}

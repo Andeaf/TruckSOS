@@ -383,7 +383,7 @@ export default function ApplicationDetailScreen() {
           {item.status === 'accepted' && conversationId ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/(mechanic)/conversations/[id]' as never, params: { id: conversationId } })}
+              onPress={() => router.push({ pathname: '/(mechanic)/conversations/[id]' as never, params: { id: conversationId } }, { withAnchor: true })}
               style={({ pressed }) => [styles.chatButton, pressed && styles.pressed]}>
               <MaterialIcons name="chat" size={16} color="#22c55e" />
               <Text style={styles.chatButtonText}>{t('mechanic.applications.goToChat')}</Text>
