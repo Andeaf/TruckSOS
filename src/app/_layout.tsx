@@ -34,7 +34,8 @@ function RootLayoutNav() {
   const router = useRouter();
 
   // Tap pe notificare → ecranul potrivit; limba userului → serverul, pentru textul push.
-  usePushNavigation();
+  const booting = loading || !ready || (termsLoading && !!session && !sessionNeedsMfa(session));
+  usePushNavigation(!booting);
   useLangSync();
 
   useEffect(() => {
@@ -154,7 +155,7 @@ function RootLayoutNav() {
 
   // `ready` evită un flash pe tema greșită cât citim preferința din AsyncStorage.
   // 8.2 (C8.2): și cât citim starea consimțământului — dar nu peste ecranul codului 2FA.
-  if (loading || !ready || (termsLoading && !!session && !sessionNeedsMfa(session))) {
+  if (booting) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="large" color="#164F9E" />

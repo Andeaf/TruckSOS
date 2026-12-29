@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
-import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { useRouter, useSegments } from 'expo-router';
 
 import { useAuth } from '@/hooks/use-auth';
 import { useSettings } from '@/hooks/use-settings';
 import { pushAvailable, readPushData, type PushData } from '@/lib/push';
+import { waitsForGuard } from '@/lib/push-target';
 
 // Răspunsurile deja tratate (identificatorul notificării). Fără gardă, același
 // răspuns ajungea navigat de mai multe ori: getLastNotificationResponseAsync
@@ -30,8 +31,10 @@ const NAVIGABLE_TYPES: ReadonlySet<NonNullable<PushData['type']>> = new Set<NonN
  *
  * Ruta depinde de rol: aceeași conversație trăiește sub `(driver)` sau `(mechanic)`.
  */
-export function usePushNavigation() {
+export function usePushNavigation(navReady: boolean) {
   const router = useRouter();
+  const group = (useSegments() as string[])[0];
+  const [pending, setPending] = useState<PushData | null>(null);
   const { profile } = useAuth();
   const { adminViewAs, setAdminViewAs } = useSettings();
   // Doar rolul contează pentru rute; obiectul `profile` își schimbă identitatea la
@@ -49,11 +52,52 @@ export function usePushNavigation() {
     // care crapă în Expo Go SDK 53+). Doar pe development build ajungem mai departe.
     if (!role || !pushAvailable()) return;
 
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const Notifications = require('expo-notifications') as typeof import('expo-notifications');
+
+    // Un răspuns se tratează O SINGURĂ DATĂ, indiferent pe ce cale sosește.
+    function openOnce(response: import('expo-notifications').NotificationResponse) {
+      const key = response.notification.request.identifier;
+      if (handledResponses.has(key)) return;
+      handledResponses.add(key);
+      // readPushData, nu `content.data` direct (12 nov 2026): aceleași date ajung uneori ca text JSON, împachetate
+      // sub `body` sau doar în payload-ul declanșatorului (aplicația era închisă) — citite direct, tap-ul nu deschidea
+      // nimic. E același cititor folosit la afișarea notificării în prim-plan.
+      const data = readPushData(response.notification);
+      if (data) setPending(data);
+    }
+
+    // Aplicația era închisă: notificarea care a pornit-o. `.catch`: pe iOS un reject
+    // netratat aici ar fi unhandled rejection la cold start (PLAN_FAZA17.md N4).
+    Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (!response) return;
+        openOnce(response);
+        // Consumat: altfel rămâne „ultimul răspuns" și ar fi reluat la nesfârșit
+        // (cazul exact din docs pentru clearLastNotificationResponseAsync).
+        return Notifications.clearLastNotificationResponseAsync();
+      })
+      .catch(() => {});
+
+    // Aplicația era deschisă/în fundal.
+    const subscription = Notifications.addNotificationResponseReceivedListener(openOnce);
+
+    return () => subscription.remove();
+  }, [role]);
+
+  useEffect(() => {
+    if (!pending) return;
+    if (!role) {
+      setPending(null);
+      return;
+    }
+    if (!navReady) return;
+
     // `navigate`, nu `push`: dacă ecranul e deja în stivă (ai ieșit din aplicație
     // de pe el și revii prin notificare), push ar crea o DUBLURĂ — back te lăsa
     // tot pe același ecran (bug 10 aug). navigate revine la instanța existentă.
-    function open(data: PushData) {
-      if (!data.id || !data.type) return;
+    function open(data: PushData): boolean {
+      if (!data.id || !data.type) return true;
 
       // 1.1 (faza 3.3): tipurile noi și cele necunoscute se tratează ÎNAINTE de comutarea
       // modului admin — altfel un admin aflat în modul admin care apasă un push nou era
@@ -63,19 +107,24 @@ export function usePushNavigation() {
       // din modul admin cade pe mecanic și e comutat întâi, ca la chat — altfel garda din
       // root ricoșează navigarea); un tip pe care aplicația nu-l știe (server mai nou) → ignorat.
       if (data.type === 'report') {
-        if (!isAdmin) return;
+        if (!isAdmin) return true;
         if (adminViewAs !== 'admin') setAdminViewAs('admin');
+        if (adminViewAs !== 'admin' || waitsForGuard(group, '(admin)', true)) return false;
         router.navigate('/(admin)/reports' as never);
-        return;
+        return true;
       }
       if (data.type === 'moderation') {
-        if (isAdmin && adminViewAs !== chatSide) setAdminViewAs(chatSide);
+        if (isAdmin && adminViewAs !== chatSide) {
+          setAdminViewAs(chatSide);
+          return false;
+        }
+        if (waitsForGuard(group, `(${chatSide})`, isAdmin)) return false;
         // withAnchor: la pornirea la rece stiva Profil se montează cu `index` dedesubt (unstable_settings din
         // profile/_layout), ca back-ul și tab-ul Profil să nu rămână blocate pe ecranul de moderare (review 9 nov).
         router.navigate(`/(${chatSide})/profile/moderation` as never, { withAnchor: true });
-        return;
+        return true;
       }
-      if (!NAVIGABLE_TYPES.has(data.type)) return;
+      if (!NAVIGABLE_TYPES.has(data.type)) return true;
       const params = { id: data.id };
 
       // Fiecare tip de notificare trăiește pe o „parte" fixă a aplicației;
@@ -90,7 +139,11 @@ export function usePushNavigation() {
       // Adminul aflat pe alt mod (sau în modul admin) e comutat ÎNTÂI pe partea
       // potrivită — altfel garda din root ricoșează navigarea înapoi în grupul
       // curent și tap-ul moare pe dashboard/home (bug 26 aug).
-      if (isAdmin && adminViewAs !== side) setAdminViewAs(side);
+      if (isAdmin && adminViewAs !== side) {
+        setAdminViewAs(side);
+        return false;
+      }
+      if (waitsForGuard(group, `(${side})`, isAdmin)) return false;
 
       switch (data.type) {
         case 'conversation':
@@ -135,38 +188,9 @@ export function usePushNavigation() {
           }, { withAnchor: true });
           break;
       }
+      return true;
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const Notifications = require('expo-notifications') as typeof import('expo-notifications');
-
-    // Un răspuns se tratează O SINGURĂ DATĂ, indiferent pe ce cale sosește.
-    function openOnce(response: import('expo-notifications').NotificationResponse) {
-      const key = response.notification.request.identifier;
-      if (handledResponses.has(key)) return;
-      handledResponses.add(key);
-      // readPushData, nu `content.data` direct (12 nov 2026): aceleași date ajung uneori ca text JSON, împachetate
-      // sub `body` sau doar în payload-ul declanșatorului (aplicația era închisă) — citite direct, tap-ul nu deschidea
-      // nimic. E același cititor folosit la afișarea notificării în prim-plan.
-      const data = readPushData(response.notification);
-      if (data) open(data);
-    }
-
-    // Aplicația era închisă: notificarea care a pornit-o. `.catch`: pe iOS un reject
-    // netratat aici ar fi unhandled rejection la cold start (PLAN_FAZA17.md N4).
-    Notifications.getLastNotificationResponseAsync()
-      .then((response) => {
-        if (!response) return;
-        openOnce(response);
-        // Consumat: altfel rămâne „ultimul răspuns" și ar fi reluat la nesfârșit
-        // (cazul exact din docs pentru clearLastNotificationResponseAsync).
-        return Notifications.clearLastNotificationResponseAsync();
-      })
-      .catch(() => {});
-
-    // Aplicația era deschisă/în fundal.
-    const subscription = Notifications.addNotificationResponseReceivedListener(openOnce);
-
-    return () => subscription.remove();
-  }, [role, isAdmin, chatSide, adminViewAs, setAdminViewAs, router]);
+    if (open(pending)) setPending(null);
+  }, [pending, navReady, group, role, isAdmin, chatSide, adminViewAs, setAdminViewAs, router]);
 }
