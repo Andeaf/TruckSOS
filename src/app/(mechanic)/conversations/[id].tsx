@@ -7,12 +7,9 @@ import { useTranslation } from 'react-i18next';
 import { ChatScreen } from '@/components/chat-screen';
 import { MarketPickerSheet } from '@/components/market-picker-sheet';
 import { MechanicPickerSheet } from '@/components/mechanic-picker-sheet';
-import { EmptyState } from '@/components/empty-state';
-import { ScreenHeader } from '@/components/screen-header';
+import { SubscriptionLoadError } from '@/components/subscription-load-error';
 import { SubscriptionLockedView } from '@/components/subscription-locked-view';
 import { ThemedView } from '@/components/themed-view';
-import { Button } from '@/components/ui/button';
-import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useBack } from '@/hooks/use-back';
 import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
@@ -399,13 +396,11 @@ function LockedConversation({ id }: { id: string }) {
 
   if (result.failed && !conv) {
     return (
-      <ThemedView style={{ flex: 1 }}>
-        <ScreenHeader title={t('mechanic.conversations.title')} onBack={goBack} />
-        <EmptyState icon="cloud-off" title={t('guest.loadErrorTitle')} />
-        <ThemedView style={{ padding: Spacing.four }}>
-          <Button title={t('subscription.retry')} onPress={() => void load()} />
-        </ThemedView>
-      </ThemedView>
+      <SubscriptionLoadError
+        title={t('mechanic.conversations.title')}
+        onBack={goBack}
+        onRetry={() => void load()}
+      />
     );
   }
 

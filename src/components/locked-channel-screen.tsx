@@ -32,7 +32,7 @@ export function LockedChannelScreen() {
         if (!error || error === 'unavailable') setMessages(data?.messages ?? []);
         setLoading(false);
         const newest = data?.messages[data.messages.length - 1];
-        if (data && newest) void markChannelRead(data.channel.id, newest.created_at);
+        if (data && !error) void markChannelRead(data.channel.id, newest?.created_at ?? null);
       });
       return () => {
         active = false;

@@ -319,13 +319,16 @@ export async function acceptAnnouncement(announcementId: string): Promise<string
 
 export async function fetchOpenAnnouncementById(
   id: string
-): Promise<AnnouncementWithDriver | null> {
-  const { data } = await supabase
+): Promise<{ announcement: AnnouncementWithDriver | null; failed: boolean }> {
+  const { data, error } = await supabase
     .from('announcements')
     .select('*, driver:profiles!driver_id(full_name,avatar_path,deleted_at)')
     .eq('id', id)
     .single();
-  return (data as AnnouncementWithDriver | null) ?? null;
+  return {
+    announcement: (data as AnnouncementWithDriver | null) ?? null,
+    failed: !!error && error.code !== 'PGRST116',
+  };
 }
 
 export async function applyToAnnouncement(
@@ -536,6 +539,7 @@ export function useMyApplications(includeHidden = false) {
 
 export function useApplication(id: string) {
   const [application, setApplication] = useState<ApplicationWithDetails | null>(null);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -552,6 +556,7 @@ export function useApplication(id: string) {
       .eq('id', id)
       .single();
     if (!error || error.code === 'PGRST116') setApplication((data as ApplicationWithDetails | null) ?? null);
+    setFailed(!!error && error.code !== 'PGRST116');
     setLoading(false);
   }, [id]);
 
@@ -559,5 +564,5 @@ export function useApplication(id: string) {
 
   useReconnectRefresh(refresh);
 
-  return { application, loading, refresh };
+  return { application, loading, failed, refresh };
 }

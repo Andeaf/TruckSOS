@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { PhotoGallery } from '@/components/photo-gallery';
 import { ReportSheet } from '@/components/report-sheet';
 import { ScreenHeader } from '@/components/screen-header';
+import { SubscriptionLoadError } from '@/components/subscription-load-error';
 import { SubscriptionLockedView } from '@/components/subscription-locked-view';
 import { IconButton } from '@/components/ui/icon-button';
 import { ThemedText } from '@/components/themed-text';
@@ -212,6 +213,7 @@ function MechanicAnnouncementDetailScreen() {
   // ecran. Ales în locul Realtime (mai ieftin, fără abonamente noi): sunt aceleași două cereri
   // de până acum, doar repetate. Primul load arată spinner-ul pe tot ecranul; reîncărcările nu.
   const [refreshing, setRefreshing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   // Încărcarea în zbor (id + promisiune): focus + pull-to-refresh + onSuccess nu dublează
   // cererile. O cerere venită între timp NU se aruncă: răspunsul în zbor poate fi plecat
   // ÎNAINTE de schimbare (ex. candidatura abia trimisă → ar aduce încă „Candidează”), deci
@@ -239,7 +241,7 @@ function MechanicAnnouncementDetailScreen() {
           pendingReloadRef.current = false;
           const silent = loadedIdRef.current === id;
           if (!silent) setLoading(true);
-          const [ann, app] = await Promise.all([
+          const [{ announcement: ann, failed }, app] = await Promise.all([
             fetchOpenAnnouncementById(id),
             fetchMyApplicationForAnnouncement(id),
           ]);
@@ -255,6 +257,7 @@ function MechanicAnnouncementDetailScreen() {
           }
           // Cererea nu întoarce eroarea (null și pe rețea slabă): la o reîncărcare păstrăm ce
           // e pe ecran, în loc să afișăm „indisponibil” din cauza unei erori trecătoare.
+          setLoadFailed(failed);
           if (ann || !silent) {
             setAnnouncement(ann);
             setMyApplication(app);
@@ -301,6 +304,16 @@ function MechanicAnnouncementDetailScreen() {
       <ThemedView style={styles.centered}>
         <ActivityIndicator size="large" color="#22c55e" />
       </ThemedView>
+    );
+  }
+
+  if (!announcement && locked && loadFailed) {
+    return (
+      <SubscriptionLoadError
+        title={t('mechanic.applications.sectionAnnouncement')}
+        onBack={goBack}
+        onRetry={() => void load()}
+      />
     );
   }
 
