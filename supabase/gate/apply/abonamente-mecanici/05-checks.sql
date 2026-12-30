@@ -4,7 +4,7 @@ UNION ALL
 SELECT 'randuri in app.mechanic_trials | app.mechanic_subscriptions (asteptat 0|0)',
        (SELECT count(*) FROM app.mechanic_trials)::text || '|' || (SELECT count(*) FROM app.mechanic_subscriptions)::text
 UNION ALL
-SELECT 'politici RESTRICTIVE | triggere (asteptat 2|8)',
+SELECT 'politici RESTRICTIVE | triggere (asteptat 4|10)',
        (SELECT count(*) FROM pg_policies WHERE policyname LIKE '%_subscription_lock' AND permissive = 'RESTRICTIVE')::text || '|'
        || (SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'zz_subscription%' AND NOT tgisinternal)::text
 UNION ALL

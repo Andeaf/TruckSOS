@@ -22,7 +22,7 @@ CREATE TABLE app.subscription_settings (
   enforcement_started_at timestamptz,
   trial_days_existing    integer NOT NULL DEFAULT 30 CHECK (trial_days_existing BETWEEN 1 AND 365),
   trial_days_new         integer CHECK (trial_days_new BETWEEN 1 AND 365),
-  CONSTRAINT subscription_settings_ready CHECK (NOT enforcement_enabled OR trial_days_new IS NOT NULL)
+  CONSTRAINT subscription_settings_ready CHECK (NOT enforcement_enabled OR (trial_days_new IS NOT NULL AND enforcement_started_at IS NOT NULL))
 );
 INSERT INTO app.subscription_settings (id) VALUES (true);
 
@@ -69,7 +69,8 @@ AS $function$
       JOIN app.profiles p ON p.id = p_uid AND p.role = 'mechanic'
       LEFT JOIN app.mechanic_trials t ON t.user_id = p.id
      WHERE s.enforcement_enabled
-       AND COALESCE(t.ends_at, p.created_at + make_interval(days => s.trial_days_new)) <= now()
+       AND COALESCE(t.ends_at, GREATEST(p.created_at + make_interval(days => s.trial_days_new),
+                                        s.enforcement_started_at + make_interval(days => s.trial_days_existing))) <= now()
        AND NOT EXISTS (SELECT 1 FROM app.mechanic_subscriptions m
                         WHERE m.user_id = p.id AND m.environment = 'production'
                           AND m.revoked_at IS NULL AND m.expires_at > now())
@@ -130,6 +131,17 @@ CREATE POLICY messages_select_subscription_lock ON public.messages
   AS RESTRICTIVE FOR SELECT TO authenticated
   USING (NOT (SELECT app.viewer_is_locked_mechanic()) OR app.viewer_conversation_open_when_locked(conversation_id));
 
+CREATE POLICY photos_select_chat_subscription_lock ON storage.objects
+  AS RESTRICTIVE FOR SELECT TO authenticated
+  USING (bucket_id <> 'photos' OR (storage.foldername(name))[1] IS DISTINCT FROM 'chat'
+         OR NOT (SELECT app.viewer_is_locked_mechanic())
+         OR app.viewer_conversation_open_when_locked(app.uuid_or_null((storage.foldername(name))[2])));
+CREATE POLICY photos_insert_chat_subscription_lock ON storage.objects
+  AS RESTRICTIVE FOR INSERT TO authenticated
+  WITH CHECK (bucket_id <> 'photos' OR (storage.foldername(name))[1] IS DISTINCT FROM 'chat'
+              OR NOT (SELECT app.viewer_is_locked_mechanic())
+              OR app.viewer_conversation_open_when_locked(app.uuid_or_null((storage.foldername(name))[2])));
+
 CREATE FUNCTION app.subscription_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -150,18 +162,20 @@ BEGIN
       v_refused := NEW.announcement_id IS NULL
         AND NOT public.is_admin(CASE WHEN NEW.driver_id = v_actor THEN NEW.mechanic_id ELSE NEW.driver_id END);
     WHEN 'public.messages' THEN
-      v_refused := NEW.sender_id = v_actor AND NEW.deleted_at IS NULL
-        AND (TG_OP = 'INSERT' OR NEW.content IS DISTINCT FROM OLD.content)
+      v_refused := NEW.sender_id = v_actor
+        AND (TG_OP = 'INSERT' OR (NEW.deleted_at IS NULL AND NEW.content IS DISTINCT FROM OLD.content))
         AND NOT app.conversation_open_when_locked(v_actor, NEW.conversation_id);
     WHEN 'public.channel_messages' THEN
-      v_refused := NEW.sender_id = v_actor AND NEW.deleted_at IS NULL
-        AND (TG_OP = 'INSERT' OR NEW.content IS DISTINCT FROM OLD.content);
+      v_refused := NEW.sender_id = v_actor
+        AND (TG_OP = 'INSERT' OR (NEW.deleted_at IS NULL AND NEW.content IS DISTINCT FROM OLD.content));
     WHEN 'public.market_listings' THEN
       v_refused := NEW.seller_id = v_actor
         AND (TG_OP = 'INSERT'
              OR (NEW.status = 'active'
                  AND (NEW.status, NEW.title, NEW.description, NEW.price, NEW.currency, NEW.category)
                      IS DISTINCT FROM (OLD.status, OLD.title, OLD.description, OLD.price, OLD.currency, OLD.category)));
+    WHEN 'public.market_listing_photos' THEN
+      v_refused := true;
     WHEN 'app.announcements' THEN
       IF TG_OP = 'INSERT' THEN
         v_refused := NEW.driver_id = v_actor;
@@ -190,6 +204,8 @@ CREATE TRIGGER zz_subscription_guard BEFORE INSERT OR UPDATE ON public.channel_m
   FOR EACH ROW EXECUTE FUNCTION app.subscription_guard();
 CREATE TRIGGER zz_subscription_guard BEFORE INSERT OR UPDATE ON public.market_listings
   FOR EACH ROW EXECUTE FUNCTION app.subscription_guard();
+CREATE TRIGGER zz_subscription_guard BEFORE INSERT OR UPDATE ON public.market_listing_photos
+  FOR EACH ROW EXECUTE FUNCTION app.subscription_guard();
 CREATE TRIGGER zz_subscription_guard BEFORE INSERT OR UPDATE ON app.announcements
   FOR EACH ROW EXECUTE FUNCTION app.subscription_guard();
 
@@ -202,7 +218,9 @@ AS $function$
 DECLARE
   v_type text := NEW.data ->> 'type';
 BEGIN
-  IF v_type IS NULL OR v_type NOT IN ('feed', 'conversation') OR NOT app.mechanic_is_locked(NEW.user_id) THEN
+  IF v_type IS NULL OR v_type NOT IN ('feed', 'conversation')
+     OR NOT COALESCE((SELECT s.enforcement_enabled FROM app.subscription_settings s), false)
+     OR NOT app.mechanic_is_locked(NEW.user_id) THEN
     RETURN NEW;
   END IF;
   IF v_type = 'feed' THEN
@@ -224,6 +242,7 @@ BEGIN
   END CASE;
   NEW.ios_title := NEW.title;
   NEW.ios_body  := NEW.body;
+  NEW.data      := NEW.data - 'message_id' - 'kind';
   RETURN NEW;
 END;
 $function$;
@@ -251,8 +270,10 @@ BEGIN
 END;
 $function$;
 REVOKE ALL ON FUNCTION app.grant_mechanic_trial() FROM PUBLIC, anon, authenticated, service_role;
-CREATE TRIGGER zz_subscription_grant_trial AFTER INSERT OR UPDATE OF role ON app.profiles
+CREATE TRIGGER zz_subscription_grant_trial_ins AFTER INSERT ON app.profiles
   FOR EACH ROW WHEN (NEW.role = 'mechanic') EXECUTE FUNCTION app.grant_mechanic_trial();
+CREATE TRIGGER zz_subscription_grant_trial_upd AFTER UPDATE OF role ON app.profiles
+  FOR EACH ROW WHEN (NEW.role = 'mechanic' AND OLD.role IS DISTINCT FROM NEW.role) EXECUTE FUNCTION app.grant_mechanic_trial();
 
 CREATE FUNCTION app.start_subscription_enforcement()
  RETURNS integer
@@ -270,6 +291,7 @@ BEGIN
   INSERT INTO app.mechanic_trials (user_id, source, started_at, ends_at)
   SELECT p.id, 'existing', now(), now() + make_interval(days => v_settings.trial_days_existing)
     FROM app.profiles p
+    JOIN auth.users u ON u.id = p.id
    WHERE p.role = 'mechanic' AND p.deleted_at IS NULL
   ON CONFLICT (user_id) DO NOTHING;
   GET DIAGNOSTICS v_granted = ROW_COUNT;
@@ -292,7 +314,8 @@ AS $function$
   SELECT s.enforcement_enabled,
          app.mechanic_is_locked(p.id),
          CASE WHEN s.enforcement_enabled
-              THEN COALESCE(t.ends_at, p.created_at + make_interval(days => s.trial_days_new)) END,
+              THEN COALESCE(t.ends_at, GREATEST(p.created_at + make_interval(days => s.trial_days_new),
+                                        s.enforcement_started_at + make_interval(days => s.trial_days_existing))) END,
          m.expires_at, m.will_renew, m.store
     FROM app.subscription_settings s
     JOIN app.profiles p ON p.id = auth.uid() AND p.role = 'mechanic'
@@ -351,11 +374,11 @@ BEGIN
   IF (SELECT enforcement_enabled FROM app.subscription_settings) IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'mechanic_subscriptions: blocajul trebuie să fie oprit';
   END IF;
-  IF (SELECT count(*) FROM pg_policies WHERE policyname LIKE '%_subscription_lock' AND permissive = 'RESTRICTIVE') <> 2 THEN
-    RAISE EXCEPTION 'mechanic_subscriptions: aștept 2 politici RESTRICTIVE';
+  IF (SELECT count(*) FROM pg_policies WHERE policyname LIKE '%_subscription_lock' AND permissive = 'RESTRICTIVE') <> 4 THEN
+    RAISE EXCEPTION 'mechanic_subscriptions: aștept 4 politici RESTRICTIVE';
   END IF;
-  IF (SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'zz_subscription%' AND NOT tgisinternal) <> 8 THEN
-    RAISE EXCEPTION 'mechanic_subscriptions: aștept 8 triggere';
+  IF (SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'zz_subscription%' AND NOT tgisinternal) <> 10 THEN
+    RAISE EXCEPTION 'mechanic_subscriptions: aștept 10 triggere';
   END IF;
   IF has_function_privilege('anon', 'public.my_subscription_status()', 'EXECUTE')
      OR has_function_privilege('authenticated', 'app.mechanic_is_locked(uuid)', 'EXECUTE')
