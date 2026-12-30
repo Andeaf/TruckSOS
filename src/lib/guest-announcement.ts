@@ -40,3 +40,15 @@ export function guestAnnouncementToAnnouncement(g: GuestAnnouncement): Announcem
     updated_at: g.created_at,
   };
 }
+
+export type VisitorAnnouncementRow = GuestAnnouncement & { distance_km: number | string | null };
+
+export function visitorRowToAnnouncement(
+  row: VisitorAnnouncementRow,
+): Announcement & { driver: null; distance_km: number | null } {
+  return {
+    ...guestAnnouncementToAnnouncement(row),
+    driver: null,
+    distance_km: toNumberOrNull(row.distance_km),
+  };
+}

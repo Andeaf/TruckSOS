@@ -353,6 +353,7 @@
     }
   },
   "dbErrors": {
+    "subscription_required": "Dafür brauchst du ein aktives Abo.",
     "rate_limited": "Zu viele Aktionen in kurzer Zeit. Bitte warte kurz und versuche es erneut.",
     "rate_limited_open": "Du hast bereits 5 offene Anzeigen. Schließe oder storniere eine, bevor du eine neue veröffentlichst.",
     "account_banned": "Dein Konto ist gesperrt.",
@@ -552,6 +553,7 @@
       "status_rejected": "Abgelehnt",
       "goToChat": "Zum Gespräch",
       "withdrawButton": "Angebot zurückziehen",
+      "hiddenAnnouncement": "Die Details der Anzeige siehst du mit einem aktiven Abo. Dein Angebot bleibt gesendet und du kannst es zurückziehen.",
       "withdrawConfirmTitle": "Angebot zurückziehen?",
       "withdrawConfirmMessage": "Deine Bewerbung wird endgültig gelöscht.",
       "withdrawConfirmOk": "Ja, zurückziehen",
@@ -1127,6 +1129,7 @@
     "exportSavedMessage": "Deine Datendatei wurde vorbereitet, aber das Teilen-Menü konnte nicht geöffnet werden. Bitte versuche es später erneut.",
     "deleteAccount": "Konto löschen",
     "deleteAccountScreen": {
+      "subscriptionWarning": "Das Löschen des Kontos beendet kein über den Store bezahltes Abo. Kündige es separat im App Store oder bei Google Play, damit nichts mehr abgebucht wird.",
       "title": "Konto löschen",
       "explainTitle": "Was gelöscht wird",
       "explainBody": "Folgendes wird dauerhaft gelöscht: deine Anzeigen, gespeicherten LKW, abgegebenen Bewertungen, Favoriten und die im Chat gesendeten Fotos (außer denen, die in einer noch offenen Meldung gemeldet sind). Deine Textnachrichten bleiben in Unterhaltungen sichtbar, angezeigt als von einem gelöschten Benutzer.",
@@ -1152,6 +1155,82 @@
     "body": "TruckSOS {{version}} ist bereit zur Installation. Aktualisiere die App für die neuesten Verbesserungen und Korrekturen.",
     "later": "Später",
     "update": "Aktualisieren"
+  },
+  "subscription": {
+    "retry": "Erneut versuchen",
+    "profileTitle": "Profil",
+    "title": "Abo",
+    "bannerVisitor": "Du nutzt die App als Besucher. Abo ansehen",
+    "daysLeft_one": "Noch {{count}} kostenloser Tag",
+    "daysLeft_other": "Noch {{count}} kostenlose Tage",
+    "channelReadOnly": "Du liest als Besucher. Zum Schreiben brauchst du ein Abo.",
+    "photoPlaceholder": "Foto: mit aktivem Abo sichtbar",
+    "noCardNeeded": "Die kostenlose Zeit braucht keine Karte und wird nicht von selbst zu einem bezahlten Abo.",
+    "webHint": "Das Abo kaufst du in der App auf dem Handy. Hier siehst du nur den Status.",
+    "short": {
+      "visitor": "Besucher",
+      "trial_one": "{{count}} Tag",
+      "trial_other": "{{count}} Tage",
+      "renewing": "Aktiv",
+      "ending": "Aktiv",
+      "active": "Aktiv"
+    },
+    "state": {
+      "trial": {
+        "body": "Du hast bis zum {{date}} vollen Zugriff. Danach entscheidest du: Abo oder die App als Besucher."
+      },
+      "visitor": {
+        "title": "Du nutzt die App als Besucher",
+        "body": "Die Listen siehst du weiterhin. Für Details, Nachrichten und Angebote brauchst du ein aktives Abo."
+      },
+      "renewing": {
+        "title": "Abo aktiv",
+        "body": "Es verlängert sich am {{date}}."
+      },
+      "ending": {
+        "title": "Abo aktiv",
+        "body": "Es ist gekündigt und bleibt bis zum {{date}} aktiv."
+      },
+      "active": {
+        "title": "Du hast vollen Zugriff",
+        "body": "Du musst jetzt nichts tun."
+      },
+      "none": {
+        "title": "Du hast vollen Zugriff",
+        "body": "Die App ist für dich gerade kostenlos."
+      }
+    },
+    "included": {
+      "title": "Was das Abo bietet",
+      "details": "Alle Details der Anzeigen",
+      "offers": "Angebote zu Anzeigen senden",
+      "chat": "Nachrichten mit Fahrern und in der Community",
+      "publish": "Eigene Anzeigen veröffentlichen",
+      "market": "Details und Verkauf im Market"
+    },
+    "free": {
+      "title": "Was kostenlos bleibt",
+      "lists": "Liste und Karte der Anzeigen, mit ungefährem Gebiet",
+      "community": "Aktuelle Community-Nachrichten lesen",
+      "accepted": "Die Unterhaltung zu einem angenommenen Auftrag, bis er erledigt ist",
+      "offers": "Gesendete Angebote ansehen und zurückziehen",
+      "support": "Unterhaltungen mit dem TruckSOS-Team"
+    },
+    "gate": {
+      "title": "Du brauchst ein Abo",
+      "open": "Abo ansehen",
+      "later": "Später",
+      "report": "Diesen Inhalt melden",
+      "reason": {
+        "viewAnnouncement": "Die Details der Anzeige siehst du mit einem aktiven Abo.",
+        "viewListing": "Die Details im Market siehst du mit einem aktiven Abo.",
+        "viewProfile": "Das Profil siehst du mit einem aktiven Abo.",
+        "message": "Nachrichten liest und sendest du mit einem aktiven Abo.",
+        "publish": "Anzeigen veröffentlichst du mit einem aktiven Abo.",
+        "apply": "Angebote sendest du mit einem aktiven Abo.",
+        "marketPublish": "Im Market veröffentlichst du mit einem aktiven Abo."
+      }
+    }
   },
   "accountGate": {
     "title": "Du brauchst ein Konto",

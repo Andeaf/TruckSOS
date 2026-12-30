@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/empty-state';
 import { LocationPrimerCard } from '@/components/location-primer-card';
 import { RadiusFilterMenu } from '@/components/radius-filter-menu';
 import { ScreenHeader } from '@/components/screen-header';
+import { SubscriptionBanner } from '@/components/subscription-banner';
 import { AnnouncementDraftBanner } from '@/components/announcement-draft-banner';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -39,6 +40,7 @@ import {
 } from '@/hooks/use-announcements';
 import { useOpenAnnouncements } from '@/hooks/use-open-announcements';
 import { useRadiusFilter } from '@/hooks/use-radius-filter';
+import { useSubscription } from '@/hooks/use-subscription';
 import { useViewedAnnouncements } from '@/hooks/use-viewed-announcements';
 import { dismissNotificationsOfType } from '@/lib/push';
 import { matchesSearch } from '@/lib/search';
@@ -90,6 +92,7 @@ export default function MechanicFeedScreen() {
     if (locationParam === 'without') setStatusFilter('nolocation');
   }, [locationParam, locationNonce]);
   const router = useRouter();
+  const { requireSubscription } = useSubscription();
   const [viewMode, setViewMode] = useState<ViewMode>('extended');
   const [rejectedIds, setRejectedIds] = useState<Set<string>>(new Set());
   // 26 iul: anunțurile cu candidatura mea în așteptare → badge „În așteptare".
@@ -218,6 +221,8 @@ export default function MechanicFeedScreen() {
           aceleași 4 chips ca la transportatori; ale altora sunt mereu `open`,
           deci Acceptate/Rezolvate arată propriile anunțuri. + „Fără locație"
           (10 sept, aceeași iconiță ca pe hartă) — în același rând, decizie user. */}
+      <SubscriptionBanner />
+
       <FilterChips
         options={[
           { key: 'all', label: t('driver.announcements.filterAll') },
@@ -290,7 +295,9 @@ export default function MechanicFeedScreen() {
       {/* 1.1 (Faza B): draftul salvat ca oaspete, pentru un cont de mecanic. */}
       {pendingDraft ? (
         <AnnouncementDraftBanner
-          onPress={() => router.push('/(mechanic)/feed/mine/new' as never)}
+          onPress={() => {
+            if (requireSubscription('publish')) router.push('/(mechanic)/feed/mine/new' as never);
+          }}
           discardable
         />
       ) : null}
@@ -335,12 +342,13 @@ export default function MechanicFeedScreen() {
               isNew={!isMine && !viewed.has(item.id)}
               // Distanța o calculează serverul (null = anunț fără coordonate).
               distanceKm={isMine || !radiusShown ? undefined : (item.distance_km ?? null)}
-              onPress={() =>
+              onPress={() => {
+                if (!isMine && !requireSubscription('viewAnnouncement')) return;
                 router.push({
                   pathname: (isMine ? '/(mechanic)/feed/mine/[id]' : '/(mechanic)/feed/[id]') as never,
                   params: { id: item.id },
-                })
-              }
+                });
+              }}
             />
           );
         }}
@@ -388,7 +396,9 @@ export default function MechanicFeedScreen() {
           { bottom: insets.bottom + Spacing.three },
           pressed && styles.fabPressed,
         ]}
-        onPress={() => router.push('/(mechanic)/feed/mine/new' as never)}>
+        onPress={() => {
+          if (requireSubscription('publish')) router.push('/(mechanic)/feed/mine/new' as never);
+        }}>
         <LinearGradient
           colors={HeaderGradient[scheme]}
           start={HeaderGradientDirection.start}

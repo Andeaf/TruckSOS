@@ -353,6 +353,7 @@
     }
   },
   "dbErrors": {
+    "subscription_required": "Pentru asta ai nevoie de un abonament activ.",
     "rate_limited": "Prea multe acțiuni într-un timp scurt. Așteaptă puțin și încearcă din nou.",
     "rate_limited_open": "Ai deja 5 anunțuri deschise. Rezolvă sau anulează unul înainte să publici altul.",
     "account_banned": "Contul tău este suspendat.",
@@ -552,6 +553,7 @@
       "status_rejected": "Respins",
       "goToChat": "Mergi la conversație",
       "withdrawButton": "Retrage oferta",
+      "hiddenAnnouncement": "Detaliile anunțului se văd cu un abonament activ. Oferta ta rămâne trimisă și o poți retrage.",
       "withdrawConfirmTitle": "Retragi oferta?",
       "withdrawConfirmMessage": "Candidatura ta va fi ștearsă definitiv.",
       "withdrawConfirmOk": "Da, retrage",
@@ -1130,6 +1132,7 @@
     "exportSavedMessage": "Fișierul cu datele tale a fost pregătit, dar foaia de partajare nu s-a putut deschide. Încearcă din nou mai târziu.",
     "deleteAccount": "Șterge contul",
     "deleteAccountScreen": {
+      "subscriptionWarning": "Ștergerea contului nu oprește abonamentul plătit prin magazin. Anulează-l separat, din App Store sau Google Play, ca să nu mai fii taxat.",
       "title": "Șterge contul",
       "explainTitle": "Ce se șterge",
       "explainBody": "Se vor șterge definitiv: anunțurile tale, camioanele salvate, evaluările date, favoritele și pozele trimise în chat (cu excepția celor raportate într-o sesizare încă deschisă). Mesajele tale text rămân vizibile în conversații, afișate ca provenind de la un utilizator șters.",
@@ -1155,6 +1158,84 @@
     "body": "TruckSOS {{version}} e gata de instalare. Actualizează ca să ai ultimele îmbunătățiri și corecturi.",
     "later": "Mai târziu",
     "update": "Actualizează"
+  },
+  "subscription": {
+    "retry": "Încearcă din nou",
+    "profileTitle": "Profil",
+    "title": "Abonament",
+    "bannerVisitor": "Folosești aplicația ca vizitator. Vezi abonamentul",
+    "daysLeft_one": "Mai ai {{count}} zi gratuită",
+    "daysLeft_few": "Mai ai {{count}} zile gratuite",
+    "daysLeft_other": "Mai ai {{count}} de zile gratuite",
+    "channelReadOnly": "Citești ca vizitator. Ca să scrii, ai nevoie de abonament.",
+    "photoPlaceholder": "Poză: o vezi cu un abonament activ",
+    "noCardNeeded": "Perioada gratuită nu cere card și nu se transformă singură în abonament plătit.",
+    "webHint": "Abonamentul se cumpără din aplicația de pe telefon. Aici vezi doar starea lui.",
+    "short": {
+      "visitor": "Vizitator",
+      "trial_one": "{{count}} zi",
+      "trial_few": "{{count}} zile",
+      "trial_other": "{{count}} de zile",
+      "renewing": "Activ",
+      "ending": "Activ",
+      "active": "Activ"
+    },
+    "state": {
+      "trial": {
+        "body": "Ai acces la tot până pe {{date}}. Apoi alegi: abonament sau aplicația ca vizitator."
+      },
+      "visitor": {
+        "title": "Folosești aplicația ca vizitator",
+        "body": "Vezi în continuare listele. Pentru detalii, mesaje și oferte ai nevoie de un abonament activ."
+      },
+      "renewing": {
+        "title": "Abonament activ",
+        "body": "Se reînnoiește pe {{date}}."
+      },
+      "ending": {
+        "title": "Abonament activ",
+        "body": "Este anulat și rămâne activ până pe {{date}}."
+      },
+      "active": {
+        "title": "Ai acces la tot",
+        "body": "Nu ai nimic de făcut acum."
+      },
+      "none": {
+        "title": "Ai acces la tot",
+        "body": "Aplicația este gratuită pentru tine acum."
+      }
+    },
+    "included": {
+      "title": "Ce primești cu abonamentul",
+      "details": "Detaliile complete ale anunțurilor",
+      "offers": "Trimiți oferte la anunțuri",
+      "chat": "Mesaje cu șoferii și în comunitate",
+      "publish": "Publici propriile anunțuri",
+      "market": "Detalii și vânzare în Market"
+    },
+    "free": {
+      "title": "Ce rămâne gratuit",
+      "lists": "Lista și harta anunțurilor, cu zona aproximativă",
+      "community": "Citești mesajele recente din comunitate",
+      "accepted": "Conversația unei lucrări acceptate, până este rezolvată",
+      "offers": "Îți vezi și îți retragi ofertele trimise",
+      "support": "Conversațiile cu echipa TruckSOS"
+    },
+    "gate": {
+      "title": "Ai nevoie de abonament",
+      "open": "Vezi abonamentul",
+      "later": "Mai târziu",
+      "report": "Raportează acest conținut",
+      "reason": {
+        "viewAnnouncement": "Detaliile anunțului se văd cu un abonament activ.",
+        "viewListing": "Detaliile anunțului din Market se văd cu un abonament activ.",
+        "viewProfile": "Profilul se vede cu un abonament activ.",
+        "message": "Mesajele se citesc și se trimit cu un abonament activ.",
+        "publish": "Publici anunțuri cu un abonament activ.",
+        "apply": "Trimiți oferte cu un abonament activ.",
+        "marketPublish": "Publici în Market cu un abonament activ."
+      }
+    }
   },
   "accountGate": {
     "title": "Ai nevoie de un cont",

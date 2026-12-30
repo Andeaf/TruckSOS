@@ -13,8 +13,10 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useBack } from '@/hooks/use-back';
 import { useSettings } from '@/hooks/use-settings';
+import { useSubscription } from '@/hooks/use-subscription';
 import { PLAY_STORE_URL, shareApp } from '@/lib/share-app';
 import { shareContact } from '@/lib/share-contact';
+import { describeSubscription } from '@/lib/subscription';
 
 /**
  * Profilul mecanicului (PLAN_FAZA10.md §4): read-only + navigație.
@@ -28,6 +30,8 @@ export default function MechanicProfileScreen() {
   const router = useRouter();
   // Faza 19: profilul nu mai e tab — se deschide push-uit din butonul-avatar al antetului.
   const goBack = useBack('/(mechanic)/feed');
+  const { status } = useSubscription();
+  const subscription = describeSubscription(status, Date.now());
 
   function detail(icon: keyof typeof MaterialIcons.glyphMap, label: string, value: string | null) {
     return (
@@ -78,6 +82,17 @@ export default function MechanicProfileScreen() {
 
         <SectionLabel>{t('profile.sectionAccount')}</SectionLabel>
         <RowGroup>
+          {subscription ? (
+            <ListRow
+              icon="workspace-premium"
+              label={t('subscription.title')}
+              value={t(
+                `subscription.short.${subscription.kind}`,
+                subscription.kind === 'trial' ? { count: subscription.daysLeft } : {},
+              )}
+              onPress={() => router.push('/(mechanic)/profile/subscription' as never)}
+            />
+          ) : null}
           <ListRow
             icon="settings"
             label={t('settings.title')}

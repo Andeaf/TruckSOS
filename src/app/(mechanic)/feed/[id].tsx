@@ -22,6 +22,8 @@ import { Button } from '@/components/ui/button';
 import { PhotoGallery } from '@/components/photo-gallery';
 import { ReportSheet } from '@/components/report-sheet';
 import { ScreenHeader } from '@/components/screen-header';
+import { SubscriptionLoadError } from '@/components/subscription-load-error';
+import { SubscriptionLockedView } from '@/components/subscription-locked-view';
 import { IconButton } from '@/components/ui/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -34,6 +36,7 @@ import {
   type AnnouncementWithDriver,
 } from '@/hooks/use-announcements';
 import { startDirectConversation } from '@/hooks/use-chat';
+import { useSubscription } from '@/hooks/use-subscription';
 import { useTheme } from '@/hooks/use-theme';
 import { useAnnouncementPhotos } from '@/hooks/use-announcement-photos';
 import { useAnnouncementTranslation } from '@/hooks/use-announcement-translation';
@@ -123,7 +126,7 @@ function ApplicationStatusCard({
   );
 }
 
-export default function MechanicAnnouncementDetailScreen() {
+function MechanicAnnouncementDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const { session } = useAuth();
@@ -135,8 +138,13 @@ export default function MechanicAnnouncementDetailScreen() {
   // Faza 8.3 (D8.5): „Raportează” pe anunțul de depanare → reports.announcement_id.
   const [reportOpen, setReportOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const { locked, settled, requireSubscription } = useSubscription();
   const handleShareTo = async (targetId: string) => {
     if (sharing) return;
+    if (!requireSubscription('message')) {
+      setShareOpen(false);
+      return;
+    }
     setSharing(true);
     const { conversationId, error } = await startDirectConversation(targetId);
     setSharing(false);
@@ -181,7 +189,7 @@ export default function MechanicAnnouncementDetailScreen() {
     // Autorul poate fi șofer SAU mecanic — mecanicii își postează propriile anunțuri
     // în aceeași tabelă (coloana se numește `driver_id` din motive istorice).
     const authorId = announcement?.driver_id;
-    if (contacting || !authorId) return;
+    if (contacting || !authorId || !requireSubscription('message')) return;
     setContacting(true);
     const { conversationId, error } = await startDirectConversation(authorId);
     setContacting(false);
@@ -205,6 +213,7 @@ export default function MechanicAnnouncementDetailScreen() {
   // ecran. Ales în locul Realtime (mai ieftin, fără abonamente noi): sunt aceleași două cereri
   // de până acum, doar repetate. Primul load arată spinner-ul pe tot ecranul; reîncărcările nu.
   const [refreshing, setRefreshing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   // Încărcarea în zbor (id + promisiune): focus + pull-to-refresh + onSuccess nu dublează
   // cererile. O cerere venită între timp NU se aruncă: răspunsul în zbor poate fi plecat
   // ÎNAINTE de schimbare (ex. candidatura abia trimisă → ar aduce încă „Candidează”), deci
@@ -232,7 +241,7 @@ export default function MechanicAnnouncementDetailScreen() {
           pendingReloadRef.current = false;
           const silent = loadedIdRef.current === id;
           if (!silent) setLoading(true);
-          const [ann, app] = await Promise.all([
+          const [{ announcement: ann, failed }, app] = await Promise.all([
             fetchOpenAnnouncementById(id),
             fetchMyApplicationForAnnouncement(id),
           ]);
@@ -248,6 +257,7 @@ export default function MechanicAnnouncementDetailScreen() {
           }
           // Cererea nu întoarce eroarea (null și pe rețea slabă): la o reîncărcare păstrăm ce
           // e pe ecran, în loc să afișăm „indisponibil” din cauza unei erori trecătoare.
+          setLoadFailed(failed);
           if (ann || !silent) {
             setAnnouncement(ann);
             setMyApplication(app);
@@ -289,11 +299,32 @@ export default function MechanicAnnouncementDetailScreen() {
     if (announcement?.id) recordAnnouncementView(announcement.id);
   }, [announcement?.id]);
 
-  if (loading) {
+  if (loading || (!announcement && !settled)) {
     return (
       <ThemedView style={styles.centered}>
         <ActivityIndicator size="large" color="#22c55e" />
       </ThemedView>
+    );
+  }
+
+  if (!announcement && locked && loadFailed) {
+    return (
+      <SubscriptionLoadError
+        title={t('mechanic.applications.sectionAnnouncement')}
+        onBack={goBack}
+        onRetry={() => void load()}
+      />
+    );
+  }
+
+  if (!announcement && locked) {
+    return (
+      <SubscriptionLockedView
+        title={t('mechanic.applications.sectionAnnouncement')}
+        reason="viewAnnouncement"
+        onBack={goBack}
+        reportTarget={{ type: 'announcement', id }}
+      />
     );
   }
 
@@ -336,7 +367,9 @@ export default function MechanicAnnouncementDetailScreen() {
           <View style={styles.headerActions}>
             {/* Faza 19.6: share — trimite anunțul unui mecanic sau șofer. */}
             <Pressable
-              onPress={() => setShareOpen(true)}
+              onPress={() => {
+                if (requireSubscription('message')) setShareOpen(true);
+              }}
               hitSlop={12}
               accessibilityLabel={t('attach.shareTitle')}>
               <MaterialIcons name="share" size={22} color={theme.onHeader} />
@@ -691,3 +724,8 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.7 },
 });
+
+export default function MechanicAnnouncementDetailRoute() {
+  const { locked } = useSubscription();
+  return <MechanicAnnouncementDetailScreen key={locked ? 'locked' : 'open'} />;
+}

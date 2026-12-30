@@ -20,12 +20,15 @@ import { Avatar } from '@/components/avatar';
 import { MiniMap } from '@/components/mini-map';
 import { PhotoGallery } from '@/components/photo-gallery';
 import { ScreenHeader } from '@/components/screen-header';
+import { SubscriptionLoadError } from '@/components/subscription-load-error';
+import { SubscriptionLockedView } from '@/components/subscription-locked-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/ui/icon-button';
 import { Radius, Spacing } from '@/constants/theme';
 import { approxCoordinate, useAdminMechanicMask } from '@/hooks/use-admin-mask';
 import { useSignedUrl } from '@/hooks/use-signed-urls';
+import { useSubscription } from '@/hooks/use-subscription';
 import { useTheme } from '@/hooks/use-theme';
 import {
   useApplication,
@@ -79,9 +82,9 @@ function InfoRow({ icon, text }: { icon: React.ComponentProps<typeof MaterialIco
   );
 }
 
-export default function ApplicationDetailScreen() {
+function ApplicationDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { application: fetched, loading, refresh } = useApplication(id);
+  const { application: fetched, loading, failed, refresh } = useApplication(id);
   // Hook-ul pune `null` și când cererea pică (rețea slabă): la o reîncărcare păstrăm ultima
   // candidatură afișată (a ACESTUI id), în loc să golim ecranul din cauza unei erori trecătoare.
   const [lastItem, setLastItem] = useState(fetched);
@@ -92,6 +95,7 @@ export default function ApplicationDetailScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const adminMask = useAdminMechanicMask();
+  const { locked, settled, requireSubscription } = useSubscription();
   const [sheetVisible, setSheetVisible] = useState(false);
 
   // 1.1: reîncărcare la fiecare REVENIRE pe ecran (din chat, din notificare) și la
@@ -153,11 +157,31 @@ export default function ApplicationDetailScreen() {
   };
 
   // Spinner pe tot ecranul doar până la prima încărcare; reîncărcările păstrează conținutul.
-  if (loading && !item) {
+  if ((loading && !item) || (!item?.announcement && !settled)) {
     return (
       <ThemedView style={[styles.container, styles.centered, { paddingTop: insets.top }]}>
         <ActivityIndicator color={theme.textSecondary} />
       </ThemedView>
+    );
+  }
+
+  if (locked && failed && !item?.announcement) {
+    return (
+      <SubscriptionLoadError
+        title={t('mechanic.applications.detailTitle')}
+        onBack={() => router.back()}
+        onRetry={() => void reload()}
+      />
+    );
+  }
+
+  if (locked && !item?.announcement) {
+    return (
+      <SubscriptionLockedView
+        title={t('mechanic.applications.detailTitle')}
+        reason="viewAnnouncement"
+        onBack={() => router.back()}
+      />
     );
   }
 
@@ -393,7 +417,9 @@ export default function ApplicationDetailScreen() {
           {isResubmittable ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => setSheetVisible(true)}
+              onPress={() => {
+                if (requireSubscription('apply')) setSheetVisible(true);
+              }}
               style={({ pressed }) => [styles.resubmitButton, pressed && styles.pressed]}>
               <Text style={styles.resubmitButtonText}>{t('mechanic.apply.resubmitSheetTitle')}</Text>
             </Pressable>
@@ -525,3 +551,8 @@ const styles = StyleSheet.create({
   badgeLabel: { fontSize: 12, fontWeight: '600' },
   pressed: { opacity: 0.7 },
 });
+
+export default function ApplicationDetailRoute() {
+  const { locked } = useSubscription();
+  return <ApplicationDetailScreen key={locked ? 'locked' : 'open'} />;
+}

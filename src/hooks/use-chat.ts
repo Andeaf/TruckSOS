@@ -1245,10 +1245,19 @@ export function useUnreadCounts(
 export async function fetchConversationDetails(
   conversationId: string
 ): Promise<ConversationWithDetails | null> {
-  const { data } = await supabase
+  return (await fetchConversationResult(conversationId)).conv;
+}
+
+export async function fetchConversationResult(
+  conversationId: string
+): Promise<{ conv: ConversationWithDetails | null; failed: boolean }> {
+  const { data, error } = await supabase
     .from('conversations')
     .select(CONVERSATION_SELECT)
     .eq('id', conversationId)
     .single();
-  return (data as unknown as ConversationWithDetails) ?? null;
+  return {
+    conv: (data as unknown as ConversationWithDetails) ?? null,
+    failed: !!error && error.code !== 'PGRST116',
+  };
 }

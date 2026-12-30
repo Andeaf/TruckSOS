@@ -8,6 +8,7 @@ import { Avatar } from '@/components/avatar';
 import { RatingBadge } from '@/components/rating-badge';
 import { ReportSheet } from '@/components/report-sheet';
 import { ScreenHeader } from '@/components/screen-header';
+import { SubscriptionLockedView } from '@/components/subscription-locked-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
@@ -17,6 +18,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useBack } from '@/hooks/use-back';
 import { useBlocked } from '@/hooks/use-blocked';
 import { startDirectConversation } from '@/hooks/use-chat';
+import { useSubscription } from '@/hooks/use-subscription';
 import { fetchGuestProfile } from '@/hooks/use-guest-data';
 import { useTheme } from '@/hooks/use-theme';
 import { useSignedUrl } from '@/hooks/use-signed-urls';
@@ -101,6 +103,7 @@ export function PublicProfileScreen({ role, guest = false }: { role?: Role; gues
   const router = useRouter();
   const { session } = useAuth();
   const { requireAccount } = useAccountGate();
+  const { locked, requireSubscription } = useSubscription();
   const [guestFavorite, setGuestFavorite] = useState(false);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -147,6 +150,7 @@ export function PublicProfileScreen({ role, guest = false }: { role?: Role; gues
       ]);
       return;
     }
+    if (!requireSubscription('message')) return;
     setContacting(true);
     const { conversationId, error } = await startDirectConversation(id);
     setContacting(false);
@@ -163,7 +167,7 @@ export function PublicProfileScreen({ role, guest = false }: { role?: Role; gues
         role === 'driver' ? '/(driver)/conversations/[id]' : '/(mechanic)/conversations/[id]',
       params: { id: conversationId },
     } as never, { withAnchor: true });
-  }, [contacting, isBlocked, id, t, unblock, router, role]);
+  }, [contacting, isBlocked, id, t, unblock, router, role, requireSubscription]);
 
   // Partajarea contactului ÎN AFARA aplicației (7 sept): WhatsApp, Messenger, SMS… prin
   // sheet-ul nativ; linkul deschide profilul în aplicație sau duce la instalare.
@@ -206,6 +210,17 @@ export function PublicProfileScreen({ role, guest = false }: { role?: Role; gues
     const ids = await toggleGuestFavorite(id);
     setGuestFavorite(ids.includes(id));
   }, [id]);
+
+  if (locked && !fromConversation && id !== session?.user.id) {
+    return (
+      <SubscriptionLockedView
+        title={t('subscription.profileTitle')}
+        reason="viewProfile"
+        onBack={goBack}
+        reportTarget={{ type: 'user', id }}
+      />
+    );
+  }
 
   if (loading) {
     return (

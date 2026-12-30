@@ -7,10 +7,12 @@ import { useTranslation } from 'react-i18next';
 import { ChannelSettingsSheet } from '@/components/channel-settings-sheet';
 import { ChatScreen } from '@/components/chat-screen';
 import { MarketPickerSheet } from '@/components/market-picker-sheet';
+import { LockedChannelScreen } from '@/components/locked-channel-screen';
 import { MechanicPickerSheet } from '@/components/mechanic-picker-sheet';
 import { ThemedView } from '@/components/themed-view';
 import { useAuth } from '@/hooks/use-auth';
 import { useBack } from '@/hooks/use-back';
+import { useSubscription } from '@/hooks/use-subscription';
 import {
   fetchChannel,
   fetchMyChannelReadCursor,
@@ -35,7 +37,7 @@ import { displayName } from '@/lib/display-name';
 import type { MentionUser } from '@/lib/mention-search';
 import type { Channel } from '@/types/database';
 
-export default function MechanicChannelChatScreen() {
+function MechanicChannelChatScreen() {
   // `highlight` (1.1, G): mesajul din push-ul de mențiune/reply — lista derulează la el.
   const { id, highlight } = useLocalSearchParams<{ id: string; highlight?: string }>();
   const { session } = useAuth();
@@ -256,4 +258,9 @@ export default function MechanicChannelChatScreen() {
     />
     </>
   );
+}
+
+export default function MechanicChannelRoute() {
+  const { locked } = useSubscription();
+  return locked ? <LockedChannelScreen /> : <MechanicChannelChatScreen />;
 }

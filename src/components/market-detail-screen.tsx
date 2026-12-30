@@ -20,6 +20,7 @@ import { RatingBadge } from '@/components/rating-badge';
 import { RemoteImage } from '@/components/remote-image';
 import { ReportSheet } from '@/components/report-sheet';
 import { ScreenHeader } from '@/components/screen-header';
+import { SubscriptionLockedView } from '@/components/subscription-locked-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { UserPickerSheet } from '@/components/user-picker-sheet';
@@ -42,6 +43,7 @@ import {
   type MarketPhotoWithUrl,
 } from '@/hooks/use-market';
 import { startDirectConversation } from '@/hooks/use-chat';
+import { useSubscription } from '@/hooks/use-subscription';
 import { displayName } from '@/lib/display-name';
 import type { Role } from '@/types/database';
 
@@ -69,6 +71,7 @@ export function MarketDetailScreen({ role, guest = false }: MarketDetailScreenPr
   const router = useRouter();
   const { session } = useAuth();
   const { requireAccount } = useAccountGate();
+  const { locked, requireSubscription } = useSubscription();
   const { width } = useWindowDimensions();
   const base = guest
     ? '/(guest)/market'
@@ -128,6 +131,10 @@ export function MarketDetailScreen({ role, guest = false }: MarketDetailScreenPr
   const [sharing, setSharing] = useState(false);
   const handleShareTo = async (targetId: string) => {
     if (!listing || sharing) return;
+    if (!requireSubscription('message')) {
+      setShareOpen(false);
+      return;
+    }
     setSharing(true);
     const { conversationId, error } = await startDirectConversation(targetId);
     setSharing(false);
@@ -196,6 +203,7 @@ export function MarketDetailScreen({ role, guest = false }: MarketDetailScreenPr
   async function handleToggleSold() {
     if (!listing || busy) return;
     const next = sold ? 'active' : 'sold';
+    if (next === 'active' && !requireSubscription('marketPublish')) return;
     const confirmKey = sold ? 'market.relistConfirm' : 'market.soldConfirm';
     Alert.alert(t(`${confirmKey}Title`), t(`${confirmKey}Message`), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -262,6 +270,17 @@ export function MarketDetailScreen({ role, guest = false }: MarketDetailScreenPr
     );
   }
 
+  if (locked && !isOwner) {
+    return (
+      <SubscriptionLockedView
+        title={t('market.detailTitle')}
+        reason="viewListing"
+        onBack={goBack}
+        reportTarget={{ type: 'listing', id: listing.id }}
+      />
+    );
+  }
+
   const createdLabel = new Date(listing.created_at).toLocaleDateString(i18n.language, {
     day: 'numeric',
     month: 'long',
@@ -277,7 +296,10 @@ export function MarketDetailScreen({ role, guest = false }: MarketDetailScreenPr
           <View style={styles.headerActions}>
             {/* Faza 19.6: share — trimite anunțul unui mecanic sau șofer. */}
             <Pressable
-              onPress={() => (guest ? requireAccount('message') : setShareOpen(true))}
+              onPress={() => {
+                if (guest) requireAccount('message');
+                else if (requireSubscription('message')) setShareOpen(true);
+              }}
               hitSlop={8}
               accessibilityLabel={t('attach.shareTitle')}>
               <MaterialIcons name="share" size={22} color={theme.onHeader} />

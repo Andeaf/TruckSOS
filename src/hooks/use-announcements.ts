@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import i18n from '@/i18n';
 import { translateDbError } from '@/lib/db-errors';
+import { visitorRowToAnnouncement, type VisitorAnnouncementRow } from '@/lib/guest-announcement';
 import { deletePhotos } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import type { Announcement, Application, Profile, PriceType, PublicUser } from '@/types/database';
@@ -90,6 +91,7 @@ export interface OpenAnnouncementsNearParams {
  */
 export async function fetchOpenAnnouncementsNear(
   params: OpenAnnouncementsNearParams,
+  asVisitor = false,
 ): Promise<{ data: OpenAnnouncementNear[]; error: { code?: string; message: string } | null }> {
   const args: Record<string, unknown> = { p_limit: params.limit };
   if (params.latitude != null && params.longitude != null && params.radiusKm != null) {
@@ -99,6 +101,15 @@ export async function fetchOpenAnnouncementsNear(
   }
   if (params.before) args.p_before = params.before;
   try {
+    if (asVisitor) {
+      const { data, error } = await supabase.rpc(
+        'visitor_announcements_near' as never,
+        args as never,
+      );
+      if (error) return { data: [], error };
+      const rows = (data ?? []) as unknown as VisitorAnnouncementRow[];
+      return { data: rows.map(visitorRowToAnnouncement), error: null };
+    }
     const { data, error } = await supabase.rpc('open_announcements_near', args as never);
     if (error) return { data: [], error };
     const rows = (data ?? []) as unknown as OpenAnnouncementNearRow[];
@@ -308,13 +319,16 @@ export async function acceptAnnouncement(announcementId: string): Promise<string
 
 export async function fetchOpenAnnouncementById(
   id: string
-): Promise<AnnouncementWithDriver | null> {
-  const { data } = await supabase
+): Promise<{ announcement: AnnouncementWithDriver | null; failed: boolean }> {
+  const { data, error } = await supabase
     .from('announcements')
     .select('*, driver:profiles!driver_id(full_name,avatar_path,deleted_at)')
     .eq('id', id)
     .single();
-  return (data as AnnouncementWithDriver | null) ?? null;
+  return {
+    announcement: (data as AnnouncementWithDriver | null) ?? null,
+    failed: !!error && error.code !== 'PGRST116',
+  };
 }
 
 export async function applyToAnnouncement(
@@ -480,7 +494,7 @@ export type ApplicationWithDetails = Application & {
   };
 };
 
-export function useMyApplications() {
+export function useMyApplications(includeHidden = false) {
   const { session } = useAuth();
   // 1.1 (7.4): vezi useMyAnnouncements — dependența e id-ul contului, nu `session`.
   const userId = session?.user.id;
@@ -511,10 +525,12 @@ export function useMyApplications() {
       .limit(200);
     if (!error) {
       const all = (data as unknown as ApplicationWithDetails[] | null) ?? [];
-      setApplications(all.filter((a) => a.announcement != null));
+      setApplications(
+        all.filter((a) => a.announcement != null || (includeHidden && a.status === 'pending')),
+      );
     }
     setLoading(false);
-  }, [userId]);
+  }, [userId, includeHidden]);
 
   useReconnectRefresh(() => (requestedRef.current ? refresh() : undefined));
 
@@ -523,6 +539,7 @@ export function useMyApplications() {
 
 export function useApplication(id: string) {
   const [application, setApplication] = useState<ApplicationWithDetails | null>(null);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
@@ -539,6 +556,7 @@ export function useApplication(id: string) {
       .eq('id', id)
       .single();
     if (!error || error.code === 'PGRST116') setApplication((data as ApplicationWithDetails | null) ?? null);
+    setFailed(!!error && error.code !== 'PGRST116');
     setLoading(false);
   }, [id]);
 
@@ -546,5 +564,5 @@ export function useApplication(id: string) {
 
   useReconnectRefresh(refresh);
 
-  return { application, loading, refresh };
+  return { application, loading, failed, refresh };
 }

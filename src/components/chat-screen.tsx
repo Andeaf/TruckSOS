@@ -2147,7 +2147,13 @@ interface ChatScreenProps<M extends ChatMessageBase> {
    * (`has_image`) apar ca placeholder apăsabil (`onPressPhoto`, implicit `onPress`).
    * Ecranul care îl folosește nu marchează nimic citit și nu pornește Realtime.
    */
-  readOnly?: { label: string; onPress: () => void; onPressPhoto?: () => void };
+  readOnly?: {
+    label: string;
+    onPress: () => void;
+    onPressPhoto?: () => void;
+    actionLabel?: string;
+    photoLabel?: string;
+  };
   /**
    * Acțiuni din meniul contextual (tap lung pe bulă), toate opționale — o acțiune
    * apare doar dacă ecranul o furnizează (Faza 14). „Copiază" e intern (client-side).
@@ -3272,6 +3278,7 @@ export function ChatScreen<M extends ChatMessageBase>({
     (ro?.onPressPhoto ?? ro?.onPress)?.();
   }, []);
   const isReadOnly = !!readOnly;
+  const readOnlyPhotoLabel = readOnly?.photoLabel;
   const hasUserPress = !!onPressUser;
   const hasListingPress = !!onPressListing;
   const hasMechanicPress = !!onPressMechanic;
@@ -3329,7 +3336,9 @@ export function ChatScreen<M extends ChatMessageBase>({
           flashNonce={flash?.id === item.id ? flash.nonce : 0}
           downloadingFile={downloadingFileId === item.id}
           photoPlaceholderLabel={
-            isReadOnly && item.has_image && !item.deleted_at ? t('guest.photoPlaceholder') : null
+            isReadOnly && item.has_image && !item.deleted_at
+              ? (readOnlyPhotoLabel ?? t('guest.photoPlaceholder'))
+              : null
           }
           onPressPhotoPlaceholder={isReadOnly ? pressPhotoPlaceholder : undefined}
           onOpenImage={openImage}
@@ -3359,6 +3368,7 @@ export function ChatScreen<M extends ChatMessageBase>({
       flash,
       downloadingFileId,
       isReadOnly,
+      readOnlyPhotoLabel,
       t,
       pressPhotoPlaceholder,
       openImage,
@@ -3774,7 +3784,7 @@ export function ChatScreen<M extends ChatMessageBase>({
             </Text>
             <Pressable onPress={readOnly.onPress} hitSlop={8} accessibilityRole="button">
               <Text style={[styles.blockedBarAction, { color: theme.brand }]}>
-                {t('guest.signUpCta')}
+                {readOnly.actionLabel ?? t('guest.signUpCta')}
               </Text>
             </Pressable>
           </View>

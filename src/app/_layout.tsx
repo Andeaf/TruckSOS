@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AccountGateSheet } from '@/components/account-gate-sheet';
+import { SubscriptionGateSheet } from '@/components/subscription-gate-sheet';
 import { CaptchaHost } from '@/components/captcha-host';
 import { OfflineBanner } from '@/components/offline-banner';
 import { UpdatePrompt } from '@/components/update-prompt';
@@ -20,6 +21,7 @@ import { useLangSync } from '@/hooks/use-lang-sync';
 import { usePushNavigation } from '@/hooks/use-push-navigation';
 import { PushPermissionRequestProvider } from '@/hooks/use-push-permission-request';
 import { SettingsProvider, useSettings } from '@/hooks/use-settings';
+import { SubscriptionProvider } from '@/hooks/use-subscription';
 import { TermsStatusProvider, useTermsStatus } from '@/hooks/use-terms-status';
 import { isBanned } from '@/lib/ban';
 import { sessionNeedsMfa } from '@/lib/mfa';
@@ -181,6 +183,7 @@ function RootLayoutNav() {
       />
       {/* 1.1 (Faza B2): „Ai nevoie de un cont" — o deschide useAccountGate().requireAccount. */}
       <AccountGateSheet />
+      <SubscriptionGateSheet />
       {/* 1.1 (PLAN_1.1_FIX 1.8): Turnstile pe telefon — se montează doar cu cheie configurată. */}
       <CaptchaHost />
       <OfflineBanner />
@@ -210,7 +213,9 @@ export default function RootLayout() {
                   <BlockedProvider>
                     {/* 1.1 (8.2, C8.2): starea consimțământului la Termeni — poarta din garda de sus. */}
                     <TermsStatusProvider>
-                      <RootLayoutNav />
+                      <SubscriptionProvider>
+                        <RootLayoutNav />
+                      </SubscriptionProvider>
                     </TermsStatusProvider>
                   </BlockedProvider>
                 </PushPermissionRequestProvider>

@@ -36,6 +36,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAccountGate } from '@/hooks/use-account-gate';
 import { useAuth } from '@/hooks/use-auth';
 import { useGuestMarketListings } from '@/hooks/use-guest-data';
+import { useSubscription } from '@/hooks/use-subscription';
 import {
   MARKET_CATEGORIES,
   useMarketListings,
@@ -78,6 +79,7 @@ export function MarketFeedScreen({ role, guest = false }: MarketFeedScreenProps)
   const router = useRouter();
   const { session } = useAuth();
   const { requireAccount } = useAccountGate();
+  const { requireSubscription } = useSubscription();
   const base = guest
     ? '/(guest)/market'
     : role === 'driver'
@@ -325,12 +327,12 @@ export function MarketFeedScreen({ role, guest = false }: MarketFeedScreenProps)
             listing={item}
             coverUrl={covers[item.id]}
             horizontal={viewMode === 'list'}
-            onPress={() =>
+            onPress={() => {
+              if (item.seller_id !== session?.user.id && !requireSubscription('viewListing')) return;
               // 25 oct 2026: oaspetele nu vede detaliile din Market; după cont revine pe anunț.
-              guest
-                ? requireAccount('viewListing', `/(guest)/market/${item.id}`)
-                : router.push({ pathname: `${base}/[id]`, params: { id: item.id } } as never)
-            }
+              if (guest) requireAccount('viewListing', `/(guest)/market/${item.id}`);
+              else router.push({ pathname: `${base}/[id]`, params: { id: item.id } } as never);
+            }}
           />
         )}
         ListFooterComponent={
@@ -374,7 +376,7 @@ export function MarketFeedScreen({ role, guest = false }: MarketFeedScreenProps)
             requireAccount('marketPublish');
             return;
           }
-          router.push(`${base}/new` as never);
+          if (requireSubscription('marketPublish')) router.push(`${base}/new` as never);
         }}>
         <LinearGradient
           colors={HeaderGradient[scheme]}

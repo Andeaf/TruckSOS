@@ -14,6 +14,7 @@ import { fetchOpenAnnouncementsNear, type OpenAnnouncementNear } from '@/hooks/u
 import { useAuth } from '@/hooks/use-auth';
 import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import { useRadiusFilter } from '@/hooks/use-radius-filter';
+import { useSubscription } from '@/hooks/use-subscription';
 
 /**
  * Feed-ul de anunțuri deschise al mecanicului (1.1, faza 4.3) — stare PARTAJATĂ între
@@ -61,12 +62,14 @@ type Query = {
   radius: { latitude: number; longitude: number; radiusKm: number } | null;
   /** Raza e aleasă, dar poziția n-a sosit încă (nici eroarea ei): cererea se amână. */
   waitingForCoords: boolean;
+  locked: boolean;
 };
 
 export function OpenAnnouncementsProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const userId = session?.user.id;
   const { radiusKm, coords, locationError } = useRadiusFilter();
+  const { locked } = useSubscription();
 
   const [announcements, setAnnouncements] = useState<OpenAnnouncementNear[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,11 +89,11 @@ export function OpenAnnouncementsProvider({ children }: { children: ReactNode })
     radius
       ? `${radius.radiusKm}|${radius.latitude.toFixed(3)}|${radius.longitude.toFixed(3)}`
       : 'all'
-  }`;
+  }${locked ? '|visitor' : ''}`;
   // `refresh`/`loadMore` rămân stabile (nu re-declanșează useFocusEffect-urile ecranelor)
   // și citesc interogarea curentă din ref.
-  const queryRef = useRef<Query>({ key, userId, radius, waitingForCoords });
-  queryRef.current = { key, userId, radius, waitingForCoords };
+  const queryRef = useRef<Query>({ key, userId, radius, waitingForCoords, locked });
+  queryRef.current = { key, userId, radius, waitingForCoords, locked };
 
   // Lista curentă (doar providerul o scrie) — loadMore lipește paginile peste ea.
   const rowsRef = useRef<OpenAnnouncementNear[]>([]);
@@ -137,10 +140,10 @@ export function OpenAnnouncementsProvider({ children }: { children: ReactNode })
       let rows: OpenAnnouncementNear[] = [];
       let more = false;
       if (query.radius) {
-        const { data, error } = await fetchOpenAnnouncementsNear({
-          ...query.radius,
-          limit: RADIUS_LIMIT,
-        });
+        const { data, error } = await fetchOpenAnnouncementsNear(
+          { ...query.radius, limit: RADIUS_LIMIT },
+          query.locked,
+        );
         if (gen !== genRef.current) return;
         if (error) {
           setLoading(false);
@@ -152,7 +155,10 @@ export function OpenAnnouncementsProvider({ children }: { children: ReactNode })
         const target = Math.min(Math.max(targetCountRef.current, PAGE_SIZE), MAX_REFRESH_ROWS);
         let before: string | undefined;
         do {
-          const { data, error } = await fetchOpenAnnouncementsNear({ limit: PAGE_SIZE, before });
+          const { data, error } = await fetchOpenAnnouncementsNear(
+            { limit: PAGE_SIZE, before },
+            query.locked,
+          );
           if (gen !== genRef.current) return;
           if (error) {
             setLoading(false);
@@ -199,10 +205,10 @@ export function OpenAnnouncementsProvider({ children }: { children: ReactNode })
     const gen = genRef.current;
     loadingMoreRef.current = true;
     setLoadingMore(true);
-    const { data, error } = await fetchOpenAnnouncementsNear({
-      limit: PAGE_SIZE,
-      before: cursorRef.current,
-    });
+    const { data, error } = await fetchOpenAnnouncementsNear(
+      { limit: PAGE_SIZE, before: cursorRef.current },
+      query.locked,
+    );
     loadingMoreRef.current = false;
     setLoadingMore(false);
     // Între timp s-a reîncărcat lista (pull-to-refresh, rază nouă): pagina e veche.
