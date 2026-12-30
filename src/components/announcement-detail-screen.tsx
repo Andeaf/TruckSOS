@@ -424,7 +424,9 @@ export function AnnouncementDetailScreen({ role }: { role: 'driver' | 'mechanic'
           <View style={styles.headerActions}>
             {/* Faza 19.6: share — trimite anunțul unui mecanic sau șofer. */}
             <Pressable
-              onPress={() => setShareOpen(true)}
+              onPress={() => {
+                if (requireSubscription('message')) setShareOpen(true);
+              }}
               hitSlop={12}
               accessibilityLabel={t('attach.shareTitle')}>
               <MaterialIcons name="share" size={22} color={theme.onHeader} />

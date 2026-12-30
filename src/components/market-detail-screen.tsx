@@ -296,7 +296,10 @@ export function MarketDetailScreen({ role, guest = false }: MarketDetailScreenPr
           <View style={styles.headerActions}>
             {/* Faza 19.6: share — trimite anunțul unui mecanic sau șofer. */}
             <Pressable
-              onPress={() => (guest ? requireAccount('message') : setShareOpen(true))}
+              onPress={() => {
+                if (guest) requireAccount('message');
+                else if (requireSubscription('message')) setShareOpen(true);
+              }}
               hitSlop={8}
               accessibilityLabel={t('attach.shareTitle')}>
               <MaterialIcons name="share" size={22} color={theme.onHeader} />

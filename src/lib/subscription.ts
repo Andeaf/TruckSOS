@@ -91,8 +91,8 @@ export function describeSubscription(
     };
   }
   if (status.trialEndsAt) {
-    const left = Math.ceil((Date.parse(status.trialEndsAt) - now) / DAY_MS);
-    return { kind: 'trial', daysLeft: Math.max(1, left), endsAt: status.trialEndsAt };
+    const daysLeft = Math.ceil((Date.parse(status.trialEndsAt) - now) / DAY_MS);
+    if (daysLeft > 0) return { kind: 'trial', daysLeft, endsAt: status.trialEndsAt };
   }
   return { kind: 'active' };
 }

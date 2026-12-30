@@ -420,6 +420,10 @@ export type GuestChannelMessageWithSender = ChannelMessage & {
   has_image: boolean;
 };
 
+function hasVisibleContent(m: GuestChannelMessage): boolean {
+  return !!m.content?.trim() || !!m.has_image;
+}
+
 function guestMessageToChannelMessage(
   m: GuestChannelMessage,
   sender: GuestProfile | undefined,
@@ -460,7 +464,9 @@ export interface GuestChannelData {
 }
 
 /** Canalul `global`: ultimele mesaje (max 50, ultimele 7 zile), crescător, cu expeditorii. */
-export async function fetchGuestChannel(): Promise<GuestResult<GuestChannelData | null>> {
+export async function fetchGuestChannel(
+  since?: string,
+): Promise<GuestResult<GuestChannelData | null>> {
   try {
     const { data: channelRow, error: channelError } = await supabase
       .from('guest_channels')
@@ -472,14 +478,18 @@ export async function fetchGuestChannel(): Promise<GuestResult<GuestChannelData 
     if (!channelRow) return { data: null, error: null };
     const channel = channelRow as GuestChannel;
 
-    const { data, error } = await supabase
+    const query = supabase
       .from('guest_channel_messages')
       .select(CHANNEL_MESSAGE_COLUMNS)
-      .eq('channel_id', channel.id)
-      .order('created_at', { ascending: true })
-      .limit(CHANNEL_MESSAGES_LIMIT);
+      .eq('channel_id', channel.id);
+    const { data, error } = await (since
+      ? query.gte('created_at', since).order('created_at', { ascending: false })
+      : query.order('created_at', { ascending: true })
+    ).limit(CHANNEL_MESSAGES_LIMIT);
     if (error || !data) return { data: { channel, messages: [] }, error: toGuestError(error) ?? 'failed' };
-    const rows = data as GuestChannelMessage[];
+    const rows = since
+      ? (data as GuestChannelMessage[]).filter(hasVisibleContent).reverse()
+      : (data as GuestChannelMessage[]);
     const senders = await fetchGuestProfilesByIds(rows.map((r) => r.sender_id));
     return {
       data: { channel, messages: rows.map((r) => guestMessageToChannelMessage(r, senders[r.sender_id])) },

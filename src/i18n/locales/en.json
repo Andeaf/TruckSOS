@@ -1157,6 +1157,7 @@
     "update": "Update"
   },
   "subscription": {
+    "retry": "Try again",
     "profileTitle": "Profile",
     "title": "Subscription",
     "bannerVisitor": "You are using the app as a visitor. See the subscription",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -7,10 +7,15 @@ import { useTranslation } from 'react-i18next';
 import { ChatScreen } from '@/components/chat-screen';
 import { MarketPickerSheet } from '@/components/market-picker-sheet';
 import { MechanicPickerSheet } from '@/components/mechanic-picker-sheet';
+import { EmptyState } from '@/components/empty-state';
+import { ScreenHeader } from '@/components/screen-header';
 import { SubscriptionLockedView } from '@/components/subscription-locked-view';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/ui/button';
+import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useBack } from '@/hooks/use-back';
+import { useReconnectRefresh } from '@/hooks/use-reconnect-refresh';
 import { useSubscription } from '@/hooks/use-subscription';
 import { searchMentionUsers } from '@/hooks/use-mechanic-search';
 import { useThreadNotifications } from '@/hooks/use-thread-notifications';
@@ -21,6 +26,7 @@ import {
   deleteMessage,
   editMessage,
   fetchConversationDetails,
+  fetchConversationResult,
   fetchMessageAnnouncementContext,
   fetchMessageListingContext,
   fetchMessageMechanicContext,
@@ -83,7 +89,12 @@ function MechanicChatScreen() {
   const other = conv && session ? otherParticipant(conv, session.user.id) : null;
   const readCursor = useReadCursor(id, other?.id);
   const isFocused = useIsFocused();
-  const { settled: subscriptionSettled } = useSubscription();
+  const {
+    settled: subscriptionSettled,
+    known: subscriptionKnown,
+    status: subscriptionStatus,
+  } = useSubscription();
+  const emptyMayBeHidden = !subscriptionKnown || subscriptionStatus !== null;
   // Ultima marcare trimisă (conversația + cel mai nou mesaj afișat), ca să nu o repetăm degeaba.
   const lastMarkedRef = useRef<string | null>(null);
   useThreadNotifications('conversation', id, isFocused);
@@ -199,6 +210,7 @@ function MechanicChatScreen() {
     }
     if (loading || initialCursor === undefined || !subscriptionSettled) return;
     const newest = messages[messages.length - 1];
+    if (!newest && emptyMayBeHidden) return;
     // Ecran refolosit: în primul commit după schimbarea conversației lista e încă a celei vechi.
     if (newest && newest.conversation_id !== id) return;
     // „Mai vechi” (faza 5) schimbă lungimea listei, nu și cel mai nou mesaj: nimic de marcat din nou.
@@ -207,7 +219,7 @@ function MechanicChatScreen() {
     lastMarkedRef.current = markKey;
     markConversationRead(id, newest?.created_at ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages.length, loading, id, isFocused, initialCursor, subscriptionSettled]);
+  }, [messages.length, loading, id, isFocused, initialCursor, subscriptionSettled, emptyMayBeHidden]);
 
   const announcementStatus = useAnnouncementStatus(
     conv?.announcement_id ?? '',
@@ -352,19 +364,29 @@ function LockedConversation({ id }: { id: string }) {
   const { t } = useTranslation();
   const { session } = useAuth();
   const goBack = useBack('/(mechanic)/conversations');
-  const [result, setResult] = useState<{ id: string; conv: ConversationWithDetails | null } | null>(
-    null,
-  );
+  const [result, setResult] = useState<{
+    id: string;
+    conv: ConversationWithDetails | null;
+    failed: boolean;
+  } | null>(null);
+  const requestRef = useRef(0);
+
+  const load = useCallback(async (): Promise<boolean> => {
+    const request = ++requestRef.current;
+    const next = await fetchConversationResult(id).catch(() => ({ conv: null, failed: true }));
+    if (request !== requestRef.current) return true;
+    setResult((prev) => (next.failed && prev?.id === id && prev.conv ? prev : { id, ...next }));
+    return !next.failed;
+  }, [id]);
 
   useEffect(() => {
-    let active = true;
-    fetchConversationDetails(id).then((conv) => {
-      if (active) setResult({ id, conv });
-    });
+    void load();
     return () => {
-      active = false;
+      requestRef.current += 1;
     };
-  }, [id]);
+  }, [load]);
+
+  useReconnectRefresh(load);
 
   const loaded = result?.id === id;
   const conv = loaded ? result.conv : null;
@@ -374,6 +396,18 @@ function LockedConversation({ id }: { id: string }) {
   );
 
   if (!loaded || !session) return <ThemedView style={{ flex: 1 }} />;
+
+  if (result.failed && !conv) {
+    return (
+      <ThemedView style={{ flex: 1 }}>
+        <ScreenHeader title={t('mechanic.conversations.title')} onBack={goBack} />
+        <EmptyState icon="cloud-off" title={t('guest.loadErrorTitle')} />
+        <ThemedView style={{ padding: Spacing.four }}>
+          <Button title={t('subscription.retry')} onPress={() => void load()} />
+        </ThemedView>
+      </ThemedView>
+    );
+  }
 
   const other = conv ? otherParticipant(conv, session.user.id) : null;
   if (conv && conversationOpenWhenLocked(conv.announcement ? status : null, other?.profile.role)) {

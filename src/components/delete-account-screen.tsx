@@ -130,7 +130,7 @@ export function DeleteAccountScreen({ backPath }: { backPath: string }) {
           </ThemedText>
         </View>
 
-        {hasLiveSubscription(subscription, Date.now()) ? (
+        {subscription?.willRenew !== false && hasLiveSubscription(subscription, Date.now()) ? (
           <View style={styles.warningRow}>
             <MaterialIcons name="warning-amber" size={18} color="#ef4444" />
             <ThemedText type="small" style={styles.warningText}>

@@ -1160,6 +1160,7 @@
     "update": "Actualizează"
   },
   "subscription": {
+    "retry": "Încearcă din nou",
     "profileTitle": "Profil",
     "title": "Abonament",
     "bannerVisitor": "Folosești aplicația ca vizitator. Vezi abonamentul",

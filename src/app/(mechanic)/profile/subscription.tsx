@@ -57,7 +57,7 @@ export default function MechanicSubscriptionScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const goBack = useBack('/(mechanic)/profile');
-  const { status, refresh } = useSubscription();
+  const { status, known, refresh } = useSubscription();
   const [refreshing, setRefreshing] = useState(false);
   const view = describeSubscription(status, Date.now());
 
@@ -91,7 +91,11 @@ export default function MechanicSubscriptionScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onPullRefresh} />}>
-        <StatusCard view={view} />
+        {known ? (
+          <StatusCard view={view} />
+        ) : (
+          <ThemedText themeColor="textSecondary">{t('guest.loadErrorDescription')}</ThemedText>
+        )}
         {view ? (
           <>
             {list('included', INCLUDED)}

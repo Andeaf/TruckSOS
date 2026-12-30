@@ -110,7 +110,7 @@ describe('describeSubscription', () => {
 
   it('blocajul vine doar de la server, nu din ceasul telefonului', () => {
     const expired = { ...STATUS, trialEndsAt: at(-3 * DAY) };
-    expect(describeSubscription(expired, NOW)).toMatchObject({ kind: 'trial', daysLeft: 1 });
+    expect(describeSubscription(expired, NOW)).toEqual({ kind: 'active' });
     expect(describeSubscription({ ...expired, locked: true }, NOW)).toEqual({ kind: 'visitor' });
   });
 

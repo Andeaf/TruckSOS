@@ -125,7 +125,7 @@ function ApplicationStatusCard({
   );
 }
 
-export default function MechanicAnnouncementDetailScreen() {
+function MechanicAnnouncementDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const { session } = useAuth();
@@ -137,7 +137,7 @@ export default function MechanicAnnouncementDetailScreen() {
   // Faza 8.3 (D8.5): „Raportează” pe anunțul de depanare → reports.announcement_id.
   const [reportOpen, setReportOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const { locked, requireSubscription } = useSubscription();
+  const { locked, settled, requireSubscription } = useSubscription();
   const handleShareTo = async (targetId: string) => {
     if (sharing) return;
     if (!requireSubscription('message')) {
@@ -296,7 +296,7 @@ export default function MechanicAnnouncementDetailScreen() {
     if (announcement?.id) recordAnnouncementView(announcement.id);
   }, [announcement?.id]);
 
-  if (loading) {
+  if (loading || (!announcement && !settled)) {
     return (
       <ThemedView style={styles.centered}>
         <ActivityIndicator size="large" color="#22c55e" />
@@ -354,7 +354,9 @@ export default function MechanicAnnouncementDetailScreen() {
           <View style={styles.headerActions}>
             {/* Faza 19.6: share — trimite anunțul unui mecanic sau șofer. */}
             <Pressable
-              onPress={() => setShareOpen(true)}
+              onPress={() => {
+                if (requireSubscription('message')) setShareOpen(true);
+              }}
               hitSlop={12}
               accessibilityLabel={t('attach.shareTitle')}>
               <MaterialIcons name="share" size={22} color={theme.onHeader} />
@@ -709,3 +711,8 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.7 },
 });
+
+export default function MechanicAnnouncementDetailRoute() {
+  const { locked } = useSubscription();
+  return <MechanicAnnouncementDetailScreen key={locked ? 'locked' : 'open'} />;
+}

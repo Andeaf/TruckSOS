@@ -21,6 +21,7 @@ import {
 interface SubscriptionContextValue {
   status: SubscriptionStatus | null;
   settled: boolean;
+  known: boolean;
   locked: boolean;
   refresh: () => Promise<void>;
   requireSubscription: (reason: SubscriptionGateReason) => boolean;
@@ -28,15 +29,21 @@ interface SubscriptionContextValue {
   closeGate: () => void;
 }
 
+const RETRY_MIN_MS = 5000;
+const RETRY_MAX_MS = 60000;
+
 const SubscriptionContext = createContext<SubscriptionContextValue | null>(null);
 
 export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const { session, profile } = useAuth();
   const userId = session?.user.id ?? null;
   const mechanicId = userId && profile?.id === userId && profile.role === 'mechanic' ? userId : null;
-  const [result, setResult] = useState<{ userId: string; status: SubscriptionStatus | null } | null>(
-    null,
-  );
+  const [result, setResult] = useState<{
+    userId: string;
+    status: SubscriptionStatus | null;
+    known: boolean;
+  } | null>(null);
+  const [failures, setFailures] = useState(0);
   const [gateReason, setGateReason] = useState<SubscriptionGateReason | null>(null);
   const mechanicIdRef = useRef(mechanicId);
   mechanicIdRef.current = mechanicId;
@@ -49,22 +56,33 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     const next = await fetchSubscriptionStatus();
     if (request !== requestRef.current || mechanicIdRef.current !== uid) return true;
     if (next.ok) {
-      setResult({ userId: uid, status: next.status });
+      setFailures(0);
+      setResult({ userId: uid, status: next.status, known: true });
       return true;
     }
-    setResult((prev) => (prev?.userId === uid ? prev : { userId: uid, status: null }));
+    setResult((prev) => (prev?.userId === uid ? prev : { userId: uid, status: null, known: false }));
+    setFailures((n) => n + 1);
     return false;
   }, []);
 
   useEffect(() => {
+    setFailures(0);
     if (mechanicId) void load();
   }, [mechanicId, load]);
+
+  useEffect(() => {
+    if (failures === 0 || !mechanicId) return;
+    const delay = Math.min(RETRY_MIN_MS * 2 ** (failures - 1), RETRY_MAX_MS);
+    const timer = setTimeout(() => void load(), delay);
+    return () => clearTimeout(timer);
+  }, [failures, mechanicId, load]);
 
   useReconnectRefresh(load, { enabled: mechanicId !== null });
 
   const current = mechanicId !== null && result?.userId === mechanicId ? result : null;
   const status = current?.status ?? null;
   const settled = mechanicId === null || current !== null;
+  const known = mechanicId === null || current?.known === true;
   const locked = status?.locked === true;
 
   useEffect(() => {
@@ -86,19 +104,24 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     },
     [locked],
   );
+  useEffect(() => {
+    if (!locked) setGateReason(null);
+  }, [locked]);
+
   const closeGate = useCallback(() => setGateReason(null), []);
 
   const value = useMemo<SubscriptionContextValue>(
     () => ({
       status,
       settled,
+      known,
       locked,
       refresh,
       requireSubscription,
       gateReason: locked ? gateReason : null,
       closeGate,
     }),
-    [status, settled, locked, refresh, requireSubscription, gateReason, closeGate],
+    [status, settled, known, locked, refresh, requireSubscription, gateReason, closeGate],
   );
 
   return <SubscriptionContext.Provider value={value}>{children}</SubscriptionContext.Provider>;

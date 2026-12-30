@@ -1157,6 +1157,7 @@
     "update": "Aktualisieren"
   },
   "subscription": {
+    "retry": "Erneut versuchen",
     "profileTitle": "Profil",
     "title": "Abo",
     "bannerVisitor": "Du nutzt die App als Besucher. Abo ansehen",
