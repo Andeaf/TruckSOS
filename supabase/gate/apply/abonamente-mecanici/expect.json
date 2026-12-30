@@ -1,0 +1,54 @@
+{
+  "00-precheck": [
+    {
+      "k": "app.subscription_settings exista (asteptat false; true = migrarea e deja aplicata -> STOP)",
+      "v": "false"
+    },
+    {
+      "k": "triggere zz_subscription* | politici *_subscription_lock (asteptat 0|0)",
+      "v": "0|0"
+    },
+    {
+      "k": "app.review_accounts exista (asteptat true)",
+      "v": "true"
+    },
+    {
+      "k": "istoric migrari (ultimele 6 versiuni)",
+      "prod": "20261111000300,20261112000100,20261112000200,20261113000100,20261205000100,20261214000100",
+      "ci": "20261031000300",
+      "why": "istoricul migrărilor: pe producție îl scrie `supabase migration repair` după 04; în CI migrările se aplică cu psql, deci istoricul local are doar baseline-ul"
+    }
+  ],
+  "05-post-apply-check": [
+    {
+      "k": "blocajul e pornit | zile pentru mecanicii existenti | zile pentru mecanicii noi (asteptat false|30|nehotarat)",
+      "v": "false|30|nehotarat"
+    },
+    {
+      "k": "randuri in app.mechanic_trials | app.mechanic_subscriptions (asteptat 0|0)",
+      "v": "0|0"
+    },
+    {
+      "k": "politici RESTRICTIVE | triggere (asteptat 4|10)",
+      "v": "4|10"
+    },
+    {
+      "k": "mecanici blocati acum (asteptat 0)",
+      "v": "0"
+    },
+    {
+      "k": "EXECUTE authenticated: my_subscription_status | visitor_announcements_near | mechanic_is_locked (asteptat true|true|false)",
+      "v": "true|true|false"
+    },
+    {
+      "k": "EXECUTE anon: my_subscription_status | visitor_announcements_near (asteptat false|false)",
+      "v": "false|false"
+    },
+    {
+      "k": "istoric migrari (ultimele 6 versiuni; 20261230000100 dupa repair)",
+      "prod": "20261112000100,20261112000200,20261113000100,20261205000100,20261214000100,20261230000100",
+      "ci": "20261031000300",
+      "why": "istoricul migrărilor: pe producție îl scrie `supabase migration repair` după 04; în CI migrările se aplică cu psql, deci istoricul local are doar baseline-ul"
+    }
+  ]
+}

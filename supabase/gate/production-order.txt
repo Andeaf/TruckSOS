@@ -63,3 +63,5 @@
 20261214000100_review_accounts_isolation.sql
 
 [pending]
+# evidența perioadei gratuite și a abonamentelor de mecanic (pachetul abonamente-mecanici); blocajul rămâne oprit
+20261230000100_mechanic_subscriptions.sql

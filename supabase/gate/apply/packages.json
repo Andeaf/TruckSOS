@@ -1,3 +1,11 @@
 {
-  "packages": []
+  "packages": [
+    {
+      "id": "abonamente-mecanici",
+      "title": "Evidența perioadei gratuite și a abonamentelor de mecanic, cu blocajul oprit (20261230000100_mechanic_subscriptions)",
+      "migrations": [
+        "20261230000100_mechanic_subscriptions"
+      ]
+    }
+  ]
 }
