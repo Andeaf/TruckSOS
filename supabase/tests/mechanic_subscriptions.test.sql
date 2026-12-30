@@ -76,6 +76,7 @@ values
   ('7a555555-0000-4000-8000-000000000001', '7a000000-0000-4000-8000-0000000000c1', 'SB anvelope', 'SB', 10, 'RON', 'tires', 'active'),
   ('7a555555-0000-4000-8000-000000000002', '7a000000-0000-4000-8000-0000000000c1', 'SB jante', 'SB', 10, 'RON', 'tires', 'sold');
 insert into storage.objects (bucket_id, name) values ('photos', 'chat/7a222222-0000-4000-8000-000000000002/sb.jpg'), ('photos', 'chat/7a222222-0000-4000-8000-00000000000d/sb.jpg');
+insert into public.messages (id, conversation_id, sender_id, content, image_path) values ('7a333333-0000-4000-8000-00000000000f', '7a222222-0000-4000-8000-000000000003', '7a000000-0000-4000-8000-0000000000c1', 'SB poza', 'chat/7a222222-0000-4000-8000-000000000003/sb.jpg');
 
 select pg_temp.as_user('7a000000-0000-4000-8000-0000000000c1', 'authenticated');
 select is((select enforced::text || '|' || locked::text || '|' || coalesce(trial_ends_at::text, '-') from public.my_subscription_status()), 'false|false|-', '1. blocajul oprit: starea mecanicului');
@@ -119,8 +120,14 @@ select throws_ok($t$insert into public.channel_messages (channel_id, sender_id, 
 select is((select string_agg((storage.foldername(name))[2], ',' order by name) from storage.objects where name like 'chat/7a222222-%'), '7a222222-0000-4000-8000-000000000002', '27. vede fișierele doar din lucrarea acceptată');
 select throws_ok($t$insert into storage.objects (bucket_id, name, owner_id) values ('photos', 'chat/7a222222-0000-4000-8000-00000000000d/sb2.jpg', '7a000000-0000-4000-8000-0000000000c1')$t$, '42501', null, '28. nu poate încărca fișiere într-o conversație închisă');
 select throws_ok($t$insert into public.market_listing_photos (listing_id, storage_path) values ('7a555555-0000-4000-8000-000000000001', 'market/7a000000-0000-4000-8000-0000000000c1/sb.jpg')$t$, '42501', 'subscription_required', '29. nu poate adăuga poze la un anunț din Market');
+select pg_temp.as_postgres();
+delete from app.mechanic_trials where user_id = '7a000000-0000-4000-8000-0000000000c1';
+select pg_temp.as_user('7a000000-0000-4000-8000-0000000000c1', 'authenticated');
 select lives_ok($t$update public.profiles set full_name = 'SB Mecanic Expirat 2' where id = '7a000000-0000-4000-8000-0000000000c1'$t$, '30. își poate modifica profilul');
-select is((select locked::text from public.my_subscription_status()), 'true', '31. modificarea profilului nu dă o perioadă nouă');
+select pg_temp.as_postgres();
+select is((select count(*)::int from app.mechanic_trials where user_id = '7a000000-0000-4000-8000-0000000000c1'), 0, '31. modificarea profilului nu dă o perioadă nouă');
+insert into app.mechanic_trials (user_id, source, started_at, ends_at) values ('7a000000-0000-4000-8000-0000000000c1', 'existing', now() - interval '31 days', now() - interval '1 day');
+select pg_temp.as_user('7a000000-0000-4000-8000-0000000000c1', 'authenticated');
 select throws_ok($t$insert into public.messages (conversation_id, sender_id, content) values ('7a222222-0000-4000-8000-000000000003', '7a000000-0000-4000-8000-0000000000c1', 'SB')$t$, '42501', 'subscription_required', '32. nu poate scrie după ce lucrarea e rezolvată');
 select lives_ok($t$insert into public.messages (conversation_id, sender_id, content) values ('7a222222-0000-4000-8000-000000000002', '7a000000-0000-4000-8000-0000000000c1', 'SB lucrare')$t$, '33. scrie în conversația lucrării acceptate');
 select lives_ok($t$insert into public.messages (conversation_id, sender_id, content) values ('7a222222-0000-4000-8000-00000000000a', '7a000000-0000-4000-8000-0000000000c1', 'SB suport')$t$, '34. scrie adminului (suport)');
@@ -176,7 +183,7 @@ select is(app.mechanic_is_locked('7a000000-0000-4000-8000-0000000000c3'), true, 
 select pg_temp.as_user('7a000000-0000-4000-8000-0000000000c1', 'authenticated');
 select public.purge_user_data();
 select pg_temp.as_postgres();
-select is((select (deleted_at is not null)::text || '|' || (select count(*) from public.messages m where m.sender_id = p.id and m.content <> '')::text from app.profiles p where p.id = '7a000000-0000-4000-8000-0000000000c1'), 'true|0', '64. mecanicul blocat își poate șterge contul');
+select is((select (deleted_at is not null)::text || '|' || (select (content = '' and image_path is null and deleted_at is not null)::text from public.messages where id = '7a333333-0000-4000-8000-00000000000f') from app.profiles p where p.id = '7a000000-0000-4000-8000-0000000000c1'), 'true|true', '64. mecanicul blocat își poate șterge contul');
 delete from app.mechanic_trials where user_id = '7a000000-0000-4000-8000-0000000000c5';
 select is(app.mechanic_is_locked('7a000000-0000-4000-8000-0000000000c5'), false, '65. fără rând de probă, contul nou nu e blocat');
 delete from app.mechanic_trials where user_id = '7a000000-0000-4000-8000-0000000000c1';
