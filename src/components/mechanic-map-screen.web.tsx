@@ -22,6 +22,7 @@ import {
 } from '@/hooks/use-open-announcements';
 import { applyRadiusFilter, useRadiusFilter } from '@/hooks/use-radius-filter';
 import { useResolvedScheme } from '@/hooks/use-settings';
+import { useSubscription } from '@/hooks/use-subscription';
 import { useTheme } from '@/hooks/use-theme';
 import { useTimeAgo } from '@/hooks/use-time-ago';
 import { useViewedAnnouncements } from '@/hooks/use-viewed-announcements';
@@ -88,6 +89,7 @@ export default function MechanicMapScreenWeb({ guest = false }: { guest?: boolea
   // 1.1 (faza 4.3): membrul ia datele din OpenAnnouncementsProvider (comune cu feed-ul,
   // cache 30 s, deja filtrate pe rază de server).
   const memberFeed = useOpenAnnouncements();
+  const { requireSubscription } = useSubscription();
   const guestFeed = useGuestOpenAnnouncements();
   const source = guest ? guestFeed : memberFeed;
   const announcements: AnnouncementWithDriver[] = source.announcements;
@@ -480,12 +482,12 @@ export default function MechanicMapScreenWeb({ guest = false }: { guest?: boolea
 
         {selected && visible.some((v) => v.id === selected.id) ? (
           <Pressable
-            onPress={() =>
+            onPress={() => {
+              if (!requireSubscription('viewAnnouncement')) return;
               // 25 oct 2026: oaspetele nu vede detaliul anunțului; după cont revine pe el.
-              guest
-                ? requireAccount('viewAnnouncement', `/(guest)/announcements/${selected.id}`)
-                : router.push({ pathname: '/(mechanic)/feed/[id]' as never, params: { id: selected.id } }, { withAnchor: true })
-            }
+              if (guest) requireAccount('viewAnnouncement', `/(guest)/announcements/${selected.id}`);
+              else router.push({ pathname: '/(mechanic)/feed/[id]' as never, params: { id: selected.id } }, { withAnchor: true });
+            }}
             style={({ pressed }) => [styles.cardWrapper, pressed && styles.pressed]}>
             <ThemedView type="backgroundElement" style={styles.card}>
               <View style={styles.cardHeader}>

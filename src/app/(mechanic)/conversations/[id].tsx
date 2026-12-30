@@ -7,13 +7,16 @@ import { useTranslation } from 'react-i18next';
 import { ChatScreen } from '@/components/chat-screen';
 import { MarketPickerSheet } from '@/components/market-picker-sheet';
 import { MechanicPickerSheet } from '@/components/mechanic-picker-sheet';
+import { SubscriptionLockedView } from '@/components/subscription-locked-view';
 import { ThemedView } from '@/components/themed-view';
 import { useAuth } from '@/hooks/use-auth';
 import { useBack } from '@/hooks/use-back';
+import { useSubscription } from '@/hooks/use-subscription';
 import { searchMentionUsers } from '@/hooks/use-mechanic-search';
 import { useThreadNotifications } from '@/hooks/use-thread-notifications';
 import { displayName } from '@/lib/display-name';
 import type { MentionUser } from '@/lib/mention-search';
+import { conversationOpenWhenLocked } from '@/lib/subscription';
 import {
   deleteMessage,
   editMessage,
@@ -38,7 +41,7 @@ import {
   type MessageMechanicContext,
 } from '@/hooks/use-chat';
 
-export default function MechanicChatScreen() {
+function MechanicChatScreen() {
   // `listingId` (opțional) = venim din „Contactează vânzătorul" — vezi ruta șoferului.
   const { id, listingId, announcementId } = useLocalSearchParams<{
     id: string;
@@ -80,6 +83,7 @@ export default function MechanicChatScreen() {
   const other = conv && session ? otherParticipant(conv, session.user.id) : null;
   const readCursor = useReadCursor(id, other?.id);
   const isFocused = useIsFocused();
+  const { settled: subscriptionSettled } = useSubscription();
   // Ultima marcare trimisă (conversația + cel mai nou mesaj afișat), ca să nu o repetăm degeaba.
   const lastMarkedRef = useRef<string | null>(null);
   useThreadNotifications('conversation', id, isFocused);
@@ -193,7 +197,7 @@ export default function MechanicChatScreen() {
       lastMarkedRef.current = null;
       return;
     }
-    if (loading || initialCursor === undefined) return;
+    if (loading || initialCursor === undefined || !subscriptionSettled) return;
     const newest = messages[messages.length - 1];
     // Ecran refolosit: în primul commit după schimbarea conversației lista e încă a celei vechi.
     if (newest && newest.conversation_id !== id) return;
@@ -203,7 +207,7 @@ export default function MechanicChatScreen() {
     lastMarkedRef.current = markKey;
     markConversationRead(id, newest?.created_at ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages.length, loading, id, isFocused, initialCursor]);
+  }, [messages.length, loading, id, isFocused, initialCursor, subscriptionSettled]);
 
   const announcementStatus = useAnnouncementStatus(
     conv?.announcement_id ?? '',
@@ -342,4 +346,50 @@ export default function MechanicChatScreen() {
     ) : null}
     </>
   );
+}
+
+function LockedConversation({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const { session } = useAuth();
+  const goBack = useBack('/(mechanic)/conversations');
+  const [result, setResult] = useState<{ id: string; conv: ConversationWithDetails | null } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchConversationDetails(id).then((conv) => {
+      if (active) setResult({ id, conv });
+    });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  const loaded = result?.id === id;
+  const conv = loaded ? result.conv : null;
+  const status = useAnnouncementStatus(
+    conv?.announcement_id ?? '',
+    conv?.announcement?.status ?? 'open',
+  );
+
+  if (!loaded || !session) return <ThemedView style={{ flex: 1 }} />;
+
+  const other = conv ? otherParticipant(conv, session.user.id) : null;
+  if (conv && conversationOpenWhenLocked(conv.announcement ? status : null, other?.profile.role)) {
+    return <MechanicChatScreen />;
+  }
+  return (
+    <SubscriptionLockedView
+      title={other ? displayName(other.profile, t) : t('mechanic.conversations.title')}
+      reason="message"
+      onBack={goBack}
+    />
+  );
+}
+
+export default function MechanicChatRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { locked } = useSubscription();
+  return locked ? <LockedConversation id={id} /> : <MechanicChatScreen />;
 }

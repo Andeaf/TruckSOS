@@ -20,12 +20,14 @@ import { Avatar } from '@/components/avatar';
 import { MiniMap } from '@/components/mini-map';
 import { PhotoGallery } from '@/components/photo-gallery';
 import { ScreenHeader } from '@/components/screen-header';
+import { SubscriptionLockedView } from '@/components/subscription-locked-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/ui/icon-button';
 import { Radius, Spacing } from '@/constants/theme';
 import { approxCoordinate, useAdminMechanicMask } from '@/hooks/use-admin-mask';
 import { useSignedUrl } from '@/hooks/use-signed-urls';
+import { useSubscription } from '@/hooks/use-subscription';
 import { useTheme } from '@/hooks/use-theme';
 import {
   useApplication,
@@ -92,6 +94,7 @@ export default function ApplicationDetailScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const adminMask = useAdminMechanicMask();
+  const { locked, requireSubscription } = useSubscription();
   const [sheetVisible, setSheetVisible] = useState(false);
 
   // 1.1: reîncărcare la fiecare REVENIRE pe ecran (din chat, din notificare) și la
@@ -158,6 +161,16 @@ export default function ApplicationDetailScreen() {
       <ThemedView style={[styles.container, styles.centered, { paddingTop: insets.top }]}>
         <ActivityIndicator color={theme.textSecondary} />
       </ThemedView>
+    );
+  }
+
+  if (locked && !item?.announcement) {
+    return (
+      <SubscriptionLockedView
+        title={t('mechanic.applications.detailTitle')}
+        reason="viewAnnouncement"
+        onBack={() => router.back()}
+      />
     );
   }
 
@@ -393,7 +406,9 @@ export default function ApplicationDetailScreen() {
           {isResubmittable ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => setSheetVisible(true)}
+              onPress={() => {
+                if (requireSubscription('apply')) setSheetVisible(true);
+              }}
               style={({ pressed }) => [styles.resubmitButton, pressed && styles.pressed]}>
               <Text style={styles.resubmitButtonText}>{t('mechanic.apply.resubmitSheetTitle')}</Text>
             </Pressable>

@@ -23,6 +23,7 @@ import { useResolvedScheme } from '@/hooks/use-settings';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useCancelOnBack } from '@/hooks/use-cancel-on-back';
+import { useSubscription } from '@/hooks/use-subscription';
 import { conversationActivityAt, useConversations, deleteConversations, otherParticipant, startDirectConversation, useUnreadCounts, type ChatParticipant, type ConversationWithDetails } from '@/hooks/use-chat';
 import { useChannels, useChannelUnreadCount } from '@/hooks/use-channel-chat';
 import { useSignedUrls } from '@/hooks/use-signed-urls';
@@ -183,6 +184,7 @@ export default function MechanicConversationsScreen() {
   const minuteTick = useMinuteTick();
   const { channels, refresh: refreshChannels } = useChannels();
   const router = useRouter();
+  const { requireSubscription } = useSubscription();
   const scheme = useResolvedScheme();
   const insets = useSafeAreaInsets();
   const [selectionMode, setSelectionMode] = useState(false);
@@ -436,7 +438,9 @@ export default function MechanicConversationsScreen() {
             pressed && styles.fabPressed,
           ]}
           accessibilityLabel={t('newConversation.fab')}
-          onPress={() => setNewConvOpen(true)}>
+          onPress={() => {
+            if (requireSubscription('message')) setNewConvOpen(true);
+          }}>
           <LinearGradient
             colors={HeaderGradient[scheme]}
             start={HeaderGradientDirection.start}

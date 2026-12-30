@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { PhotoGallery } from '@/components/photo-gallery';
 import { ReportSheet } from '@/components/report-sheet';
 import { ScreenHeader } from '@/components/screen-header';
+import { SubscriptionLockedView } from '@/components/subscription-locked-view';
 import { IconButton } from '@/components/ui/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -34,6 +35,7 @@ import {
   type AnnouncementWithDriver,
 } from '@/hooks/use-announcements';
 import { startDirectConversation } from '@/hooks/use-chat';
+import { useSubscription } from '@/hooks/use-subscription';
 import { useTheme } from '@/hooks/use-theme';
 import { useAnnouncementPhotos } from '@/hooks/use-announcement-photos';
 import { useAnnouncementTranslation } from '@/hooks/use-announcement-translation';
@@ -135,8 +137,13 @@ export default function MechanicAnnouncementDetailScreen() {
   // Faza 8.3 (D8.5): „Raportează” pe anunțul de depanare → reports.announcement_id.
   const [reportOpen, setReportOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const { locked, requireSubscription } = useSubscription();
   const handleShareTo = async (targetId: string) => {
     if (sharing) return;
+    if (!requireSubscription('message')) {
+      setShareOpen(false);
+      return;
+    }
     setSharing(true);
     const { conversationId, error } = await startDirectConversation(targetId);
     setSharing(false);
@@ -181,7 +188,7 @@ export default function MechanicAnnouncementDetailScreen() {
     // Autorul poate fi șofer SAU mecanic — mecanicii își postează propriile anunțuri
     // în aceeași tabelă (coloana se numește `driver_id` din motive istorice).
     const authorId = announcement?.driver_id;
-    if (contacting || !authorId) return;
+    if (contacting || !authorId || !requireSubscription('message')) return;
     setContacting(true);
     const { conversationId, error } = await startDirectConversation(authorId);
     setContacting(false);
@@ -294,6 +301,17 @@ export default function MechanicAnnouncementDetailScreen() {
       <ThemedView style={styles.centered}>
         <ActivityIndicator size="large" color="#22c55e" />
       </ThemedView>
+    );
+  }
+
+  if (!announcement && locked) {
+    return (
+      <SubscriptionLockedView
+        title={t('mechanic.applications.sectionAnnouncement')}
+        reason="viewAnnouncement"
+        onBack={goBack}
+        reportTarget={{ type: 'announcement', id }}
+      />
     );
   }
 

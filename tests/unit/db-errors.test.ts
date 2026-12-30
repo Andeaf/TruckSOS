@@ -37,6 +37,7 @@ describe('translateDbError', () => {
     it.each([
       ['rate_limited', 'dbErrors.rate_limited'],
       ['account_banned', 'dbErrors.account_banned'],
+      ['subscription_required', 'dbErrors.subscription_required'],
       ['photo_limit_reached', 'dbErrors.photo_limit_reached'],
       ['not_admin', 'dbErrors.not_allowed'],
       ['not_mechanic', 'dbErrors.not_allowed'],

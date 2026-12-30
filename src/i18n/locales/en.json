@@ -353,6 +353,7 @@
     }
   },
   "dbErrors": {
+    "subscription_required": "You need an active subscription for this.",
     "rate_limited": "Too many actions in a short time. Please wait a bit and try again.",
     "rate_limited_open": "You already have 5 open announcements. Resolve or cancel one before posting another.",
     "account_banned": "Your account is suspended.",
@@ -552,6 +553,7 @@
       "status_rejected": "Rejected",
       "goToChat": "Go to conversation",
       "withdrawButton": "Withdraw offer",
+      "hiddenAnnouncement": "You can see the announcement details with an active subscription. Your offer is still sent and you can withdraw it.",
       "withdrawConfirmTitle": "Withdraw offer?",
       "withdrawConfirmMessage": "Your application will be permanently deleted.",
       "withdrawConfirmOk": "Yes, withdraw",
@@ -1127,6 +1129,7 @@
     "exportSavedMessage": "Your data file was prepared, but the share sheet could not be opened. Please try again later.",
     "deleteAccount": "Delete account",
     "deleteAccountScreen": {
+      "subscriptionWarning": "Deleting your account does not stop a subscription paid through the store. Cancel it separately in the App Store or Google Play so you are no longer charged.",
       "title": "Delete account",
       "explainTitle": "What gets deleted",
       "explainBody": "The following will be permanently deleted: your announcements, saved trucks, ratings you gave, favorites, and photos you sent in chat (except those reported in a report that is still open). Your text messages remain visible in conversations, shown as coming from a deleted user.",
@@ -1152,6 +1155,81 @@
     "body": "TruckSOS {{version}} is ready to install. Update to get the latest improvements and fixes.",
     "later": "Later",
     "update": "Update"
+  },
+  "subscription": {
+    "profileTitle": "Profile",
+    "title": "Subscription",
+    "bannerVisitor": "You are using the app as a visitor. See the subscription",
+    "daysLeft_one": "{{count}} free day left",
+    "daysLeft_other": "{{count}} free days left",
+    "channelReadOnly": "You are reading as a visitor. You need a subscription to write.",
+    "photoPlaceholder": "Photo: visible with an active subscription",
+    "noCardNeeded": "The free period needs no card and never turns into a paid subscription by itself.",
+    "webHint": "The subscription is bought in the phone app. Here you only see its status.",
+    "short": {
+      "visitor": "Visitor",
+      "trial_one": "{{count}} day",
+      "trial_other": "{{count}} days",
+      "renewing": "Active",
+      "ending": "Active",
+      "active": "Active"
+    },
+    "state": {
+      "trial": {
+        "body": "You have full access until {{date}}. Then you choose: a subscription, or the app as a visitor."
+      },
+      "visitor": {
+        "title": "You are using the app as a visitor",
+        "body": "You can still see the lists. For details, messages and offers you need an active subscription."
+      },
+      "renewing": {
+        "title": "Subscription active",
+        "body": "It renews on {{date}}."
+      },
+      "ending": {
+        "title": "Subscription active",
+        "body": "It is cancelled and stays active until {{date}}."
+      },
+      "active": {
+        "title": "You have full access",
+        "body": "There is nothing you need to do now."
+      },
+      "none": {
+        "title": "You have full access",
+        "body": "The app is free for you right now."
+      }
+    },
+    "included": {
+      "title": "What the subscription gives you",
+      "details": "Full announcement details",
+      "offers": "Send offers on announcements",
+      "chat": "Messages with drivers and in the community",
+      "publish": "Publish your own announcements",
+      "market": "Details and selling in the Market"
+    },
+    "free": {
+      "title": "What stays free",
+      "lists": "The announcement list and map, with the approximate area",
+      "community": "Read recent community messages",
+      "accepted": "The conversation of an accepted job, until it is resolved",
+      "offers": "See and withdraw the offers you sent",
+      "support": "Conversations with the TruckSOS team"
+    },
+    "gate": {
+      "title": "You need a subscription",
+      "open": "See the subscription",
+      "later": "Later",
+      "report": "Report this content",
+      "reason": {
+        "viewAnnouncement": "You can see announcement details with an active subscription.",
+        "viewListing": "You can see Market details with an active subscription.",
+        "viewProfile": "You can see the profile with an active subscription.",
+        "message": "You can read and send messages with an active subscription.",
+        "publish": "You can publish announcements with an active subscription.",
+        "apply": "You can send offers with an active subscription.",
+        "marketPublish": "You can publish in the Market with an active subscription."
+      }
+    }
   },
   "accountGate": {
     "title": "You need an account",

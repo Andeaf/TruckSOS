@@ -12,6 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconButton } from '@/components/ui/icon-button';
 import { Radius, Spacing } from '@/constants/theme';
+import { useSubscription } from '@/hooks/use-subscription';
 import { useTheme } from '@/hooks/use-theme';
 import { useMyApplications, withdrawApplication, dismissApplication, type ApplicationWithDetails } from '@/hooks/use-announcements';
 import { useTimeAgo } from '@/hooks/use-time-ago';
@@ -62,7 +63,36 @@ function ApplicationCard({
   const theme = useTheme();
   const timeAgo = useTimeAgo();
   const { announcement } = item;
-  if (!announcement) return null;
+  if (!announcement) {
+    return (
+      <ThemedView type="backgroundElement" style={styles.card}>
+        <View style={styles.cardHeader}>
+          <ThemedText type="smallBold" style={styles.driverName}>
+            {priceLabel(item.price_type, item.price_amount, item.currency, t)}
+          </ThemedText>
+          <ApplicationStatusBadge status={item.status} />
+        </View>
+        {item.message ? (
+          <ThemedText themeColor="textSecondary" type="small" numberOfLines={2} style={styles.message}>
+            &quot;{item.message}&quot;
+          </ThemedText>
+        ) : null}
+        <ThemedText themeColor="textSecondary" type="small">
+          {t('mechanic.applications.hiddenAnnouncement')}
+        </ThemedText>
+        <View style={styles.cardFooter}>
+          <Pressable
+            onPress={() => onWithdraw(item.id)}
+            style={({ pressed }) => [styles.withdrawButton, pressed && styles.pressed]}>
+            <Text style={styles.withdrawButtonText}>{t('mechanic.applications.withdrawButton')}</Text>
+          </Pressable>
+          <ThemedText themeColor="textSecondary" type="small" numberOfLines={1} style={styles.time}>
+            {timeAgo(item.created_at)}
+          </ThemedText>
+        </View>
+      </ThemedView>
+    );
+  }
   const conversationId = announcement.conversations?.[0]?.id ?? null;
   const isResubmittable = item.status === 'rejected' && announcement.status === 'open';
   const isDismissable = !isResubmittable && (item.status === 'rejected' || announcement.status === 'cancelled');
@@ -158,12 +188,14 @@ export default function ApplicationsScreen() {
   const listRef = useRef<FlatList>(null);
   useScrollToTop(listRef);
   const { t } = useTranslation();
-  const { applications, loading, refresh } = useMyApplications();
+  const { locked, requireSubscription } = useSubscription();
+  const { applications, loading, refresh } = useMyApplications(locked);
   const router = useRouter();
   const [sheetVisible, setSheetVisible] = useState(false);
   const [sheetItem, setSheetItem] = useState<ApplicationWithDetails | null>(null);
 
   function handleResubmit(item: ApplicationWithDetails) {
+    if (!requireSubscription('apply')) return;
     setSheetItem(item);
     setSheetVisible(true);
   }
@@ -269,7 +301,7 @@ export default function ApplicationsScreen() {
 
       <ApplyBottomSheet
         visible={sheetVisible}
-        announcementId={sheetItem?.announcement.id ?? ''}
+        announcementId={sheetItem?.announcement?.id ?? ''}
         onClose={() => { setSheetVisible(false); setSheetItem(null); }}
         onSuccess={() => { setSheetVisible(false); setSheetItem(null); refresh(); }}
         applicationId={sheetItem?.id}

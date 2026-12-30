@@ -18,9 +18,11 @@ import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useBack } from '@/hooks/use-back';
+import { useSubscription } from '@/hooks/use-subscription';
 import { useTheme } from '@/hooks/use-theme';
 import { deleteAccount } from '@/lib/account';
 import { hasPasswordIdentity, socialProviderLabel } from '@/lib/social-auth';
+import { hasLiveSubscription } from '@/lib/subscription';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -33,6 +35,7 @@ export function DeleteAccountScreen({ backPath }: { backPath: string }) {
   const theme = useTheme();
   const goBack = useBack(backPath);
   const { session, signOut } = useAuth();
+  const { status: subscription } = useSubscription();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [loading, setLoading] = useState(false);
@@ -126,6 +129,15 @@ export function DeleteAccountScreen({ backPath }: { backPath: string }) {
             {t('settings.deleteAccountScreen.warning')}
           </ThemedText>
         </View>
+
+        {hasLiveSubscription(subscription, Date.now()) ? (
+          <View style={styles.warningRow}>
+            <MaterialIcons name="warning-amber" size={18} color="#ef4444" />
+            <ThemedText type="small" style={styles.warningText}>
+              {t('settings.deleteAccountScreen.subscriptionWarning')}
+            </ThemedText>
+          </View>
+        ) : null}
 
         {!passwordAccount ? (
           <ThemedText themeColor="textSecondary" type="small">

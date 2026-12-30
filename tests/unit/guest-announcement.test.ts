@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { guestAnnouncementToAnnouncement, toNumberOrNull } from '@/lib/guest-announcement';
+import {
+  guestAnnouncementToAnnouncement,
+  toNumberOrNull,
+  visitorRowToAnnouncement,
+} from '@/lib/guest-announcement';
 import type { GuestAnnouncement } from '@/types/database';
 
 // `t` întoarce cheia: testul verifică CE cheie i18n alege conversia.
@@ -94,5 +98,24 @@ describe('toNumberOrNull', () => {
     expect(toNumberOrNull('abc')).toBeNull();
     expect(toNumberOrNull('')).toBeNull();
     expect(toNumberOrNull('  ')).toBeNull();
+  });
+});
+
+describe('visitorRowToAnnouncement', () => {
+  it('rândul pentru mecanicul fără abonament: zonă aproximativă, fără șofer, distanța ca număr', () => {
+    const row = visitorRowToAnnouncement({
+      ...base,
+      lat_approx: '44.43' as unknown as number,
+      distance_km: '12.5',
+    });
+    expect(row).toMatchObject({
+      latitude: 44.43,
+      longitude: 26.1,
+      location: 'guest.approxArea',
+      driver: null,
+      distance_km: 12.5,
+      plate_number: null,
+    });
+    expect(visitorRowToAnnouncement({ ...base, distance_km: null }).distance_km).toBeNull();
   });
 });

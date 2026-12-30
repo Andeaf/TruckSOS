@@ -32,6 +32,7 @@ const PASS_THROUGH: ReadonlySet<string> = new Set(['blocked_by_you']);
 const RAISED: Readonly<Record<string, string>> = {
   rate_limited: 'dbErrors.rate_limited',
   account_banned: 'dbErrors.account_banned',
+  subscription_required: 'dbErrors.subscription_required',
   photo_limit_reached: 'dbErrors.photo_limit_reached',
   listing_limit_reached: 'dbErrors.listing_limit_reached',
   too_long: 'dbErrors.too_long',

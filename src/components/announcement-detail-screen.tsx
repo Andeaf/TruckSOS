@@ -26,6 +26,7 @@ import { useAnnouncementPhotos } from '@/hooks/use-announcement-photos';
 import { useAnnouncementTranslation } from '@/hooks/use-announcement-translation';
 import { useAuth } from '@/hooks/use-auth';
 import { startDirectConversation } from '@/hooks/use-chat';
+import { useSubscription } from '@/hooks/use-subscription';
 import { useMyRatingFor } from '@/hooks/use-ratings';
 import { useSignedUrls } from '@/hooks/use-signed-urls';
 import {
@@ -199,8 +200,13 @@ export function AnnouncementDetailScreen({ role }: { role: 'driver' | 'mechanic'
   // Faza 8.3 (D8.5): „Raportează” pe anunțul altcuiva → reports.announcement_id.
   const [reportOpen, setReportOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const { requireSubscription } = useSubscription();
   const handleShareTo = async (targetId: string) => {
     if (sharing) return;
+    if (!requireSubscription('message')) {
+      setShareOpen(false);
+      return;
+    }
     setSharing(true);
     const { conversationId, error } = await startDirectConversation(targetId);
     setSharing(false);
@@ -319,6 +325,7 @@ export function AnnouncementDetailScreen({ role }: { role: 'driver' | 'mechanic'
   // „Repostează pentru 30 de ore" (15 sept) pe un anunț expirat: confirmare (trimite
   // push mecanicilor, ca un anunț nou), apoi RPC + reîncărcare — ecranul trece pe `open`.
   function handleRepostPress() {
+    if (!requireSubscription('publish')) return;
     Alert.alert(
       t('driver.announcements.repostConfirmTitle'),
       t('driver.announcements.repostConfirmMessage'),
